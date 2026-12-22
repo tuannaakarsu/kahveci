@@ -1,0 +1,86 @@
+{
+  "freshness": {
+    "freshTipBonus": 0.12,
+    "staleTipPenalty": -0.15
+  },
+  "supplySources": [
+    {
+      "id": "shop_ready",
+      "nameKey": "pastrySource.shop_ready",
+      "descriptionKey": "pastrySource.shop_ready.desc",
+      "unlockedByDefault": true,
+      "unlockCost": 0,
+      "minReputation": 0,
+      "requiresExpansion": null
+    },
+    {
+      "id": "bakery_order",
+      "nameKey": "pastrySource.bakery_order",
+      "descriptionKey": "pastrySource.bakery_order.desc",
+      "unlockedByDefault": false,
+      "unlockCost": 140,
+      "minReputation": 20,
+      "requiresExpansion": null
+    },
+    {
+      "id": "kitchen_bake",
+      "nameKey": "pastrySource.kitchen_bake",
+      "descriptionKey": "pastrySource.kitchen_bake.desc",
+      "unlockedByDefault": false,
+      "unlockCost": 220,
+      "minReputation": 25,
+      "requiresExpansion": "kitchen"
+    }
+  ],
+  "items": [
+    {
+      "id": "croissant",
+      "nameKey": "recipe.croissant",
+      "packAmount": 4,
+      "maxPerSlot": 8,
+      "costs": {
+        "shop_ready": 90,
+        "bakery_order": 65,
+        "kitchen_bake": 40
+      },
+      "color": "#D99B52"
+    },
+    {
+      "id": "brownie",
+      "nameKey": "recipe.brownie",
+      "packAmount": 4,
+      "maxPerSlot": 8,
+      "costs": {
+        "shop_ready": 100,
+        "bakery_order": 74,
+        "kitchen_bake": 46
+      },
+      "color": "#5C3317"
+    },
+    {
+      "id": "cheesecake",
+      "nameKey": "recipe.cheesecake",
+      "packAmount": 4,
+      "maxPerSlot": 8,
+      "costs": {
+        "shop_ready": 115,
+        "bakery_order": 85,
+        "kitchen_bake": 54
+      },
+      "color": "#F4D58D"
+    },
+    {
+      "id": "tiramisu",
+      "nameKey": "recipe.tiramisu",
+      "packAmount": 4,
+      "maxPerSlot": 8,
+      "costs": {
+        "shop_ready": 128,
+        "bakery_order": 95,
+        "kitchen_bake": 60
+      },
+      "color": "#C89B7B"
+    }
+  ]
+}
+

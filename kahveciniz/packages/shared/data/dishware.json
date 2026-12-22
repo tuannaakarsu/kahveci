@@ -1,0 +1,41 @@
+{
+  "startingPorcelainTier": "basic_porcelain",
+  "washTimeSec": 2.4,
+  "mismatchPenalty": {
+    "tipMultiplier": 0.45,
+    "reputationDelta": -1
+  },
+  "tiers": [
+    {
+      "id": "basic_porcelain",
+      "nameKey": "dishware.basic_porcelain",
+      "descriptionKey": "dishware.basic_porcelain.desc",
+      "price": 0,
+      "capacity": 4,
+      "tipBonus": 0.05,
+      "cupColor": "#FFFDF9",
+      "rimColor": "#C9A98D"
+    },
+    {
+      "id": "pastel_porcelain",
+      "nameKey": "dishware.pastel_porcelain",
+      "descriptionKey": "dishware.pastel_porcelain.desc",
+      "price": 150,
+      "capacity": 6,
+      "tipBonus": 0.12,
+      "cupColor": "#FCE7F3",
+      "rimColor": "#81B29A"
+    },
+    {
+      "id": "gold_rim_porcelain",
+      "nameKey": "dishware.gold_rim_porcelain",
+      "descriptionKey": "dishware.gold_rim_porcelain.desc",
+      "price": 320,
+      "capacity": 8,
+      "tipBonus": 0.2,
+      "cupColor": "#FFFDF9",
+      "rimColor": "#F6BD60"
+    }
+  ]
+}
+

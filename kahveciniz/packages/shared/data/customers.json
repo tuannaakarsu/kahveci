@@ -1,0 +1,103 @@
+{
+  "spawner": {
+    "firstSpawnDelaySec": 3.5,
+    "minSpawnIntervalSec": 12.0,
+    "maxSpawnIntervalSec": 18.0,
+    "maxActiveCustomers": 4,
+    "moveSpeed": 115,
+    "scaling": {
+      "intervalReductionPerRecipeSec": 1.1,
+      "intervalReductionPer10RepSec": 0.65,
+      "minEffectiveIntervalSec": 5.0,
+      "extraActivePer2Recipes": 1,
+      "maxEffectiveActiveCustomers": 7
+    }
+  },
+  "types": [
+    {
+      "id": "regular",
+      "nameKey": "customer.regular",
+      "enabled": true,
+      "spawnWeight": 6,
+      "patienceSec": 38,
+      "drinkDurationSec": 9,
+      "tipMultiplier": 1.0,
+      "groupSizeMin": 1,
+      "groupSizeMax": 1,
+      "shirtPalette": ["#E07A5F", "#81B29A", "#6D597A"],
+      "accessory": "none",
+      "hairColor": "#4A3525",
+      "impatientEmoji": "😒",
+      "defaultServingPreference": "cup",
+      "expressPreferenceChance": 0.45
+    },
+    {
+      "id": "teen_group",
+      "nameKey": "customer.teen_group",
+      "enabled": true,
+      "spawnWeight": 5,
+      "patienceSec": 26,
+      "drinkDurationSec": 11,
+      "tipMultiplier": 0.45,
+      "groupSizeMin": 2,
+      "groupSizeMax": 2,
+      "shirtPalette": ["#FF6B6B", "#4ECDC4", "#9B5DE5", "#F15BB5"],
+      "accessory": "headphones",
+      "hairColor": "#2B2D42",
+      "impatientEmoji": "🙄",
+      "defaultServingPreference": "cup",
+      "expressPreferenceChance": 0.35
+    },
+    {
+      "id": "elder",
+      "nameKey": "customer.elder",
+      "enabled": true,
+      "spawnWeight": 5,
+      "patienceSec": 54,
+      "drinkDurationSec": 14,
+      "tipMultiplier": 1.15,
+      "groupSizeMin": 1,
+      "groupSizeMax": 1,
+      "shirtPalette": ["#7F8C8D", "#8D6E63", "#6B8E78"],
+      "accessory": "glasses",
+      "hairColor": "#E5E7EB",
+      "impatientEmoji": "☕",
+      "defaultServingPreference": "porcelain",
+      "expressPreferenceChance": 0.7
+    },
+    {
+      "id": "student",
+      "nameKey": "customer.student",
+      "enabled": true,
+      "spawnWeight": 5,
+      "patienceSec": 36,
+      "drinkDurationSec": 22,
+      "tipMultiplier": 0.85,
+      "groupSizeMin": 1,
+      "groupSizeMax": 1,
+      "shirtPalette": ["#457B9D", "#E9C46A", "#52B788"],
+      "accessory": "laptop",
+      "hairColor": "#3D2B1F",
+      "impatientEmoji": "🙄",
+      "defaultServingPreference": "porcelain",
+      "expressPreferenceChance": 0.55
+    },
+    {
+      "id": "business",
+      "nameKey": "customer.business",
+      "enabled": true,
+      "spawnWeight": 4,
+      "patienceSec": 24,
+      "drinkDurationSec": 7,
+      "tipMultiplier": 1.85,
+      "groupSizeMin": 1,
+      "groupSizeMax": 1,
+      "shirtPalette": ["#264653", "#2B2D42", "#3D405B"],
+      "accessory": "briefcase",
+      "hairColor": "#1F2937",
+      "impatientEmoji": "😡",
+      "defaultServingPreference": "cup",
+      "expressPreferenceChance": 0.65
+    }
+  ]
+}

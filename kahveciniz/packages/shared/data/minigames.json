@@ -1,0 +1,43 @@
+{
+  "patienceSlowFactor": 0.15,
+  "skills": [
+    {
+      "id": "latte_art_kit",
+      "nameKey": "skill.latte_art_kit",
+      "descriptionKey": "skill.latte_art_kit.desc",
+      "cost": 120,
+      "minReputation": 12,
+      "requiredEquipment": ["espresso_machine"],
+      "applicableRecipes": ["latte", "cappuccino", "flat_white", "mocha"]
+    },
+    {
+      "id": "turkish_foam_course",
+      "nameKey": "skill.turkish_foam_course",
+      "descriptionKey": "skill.turkish_foam_course.desc",
+      "cost": 100,
+      "minReputation": 12,
+      "requiredEquipment": ["turkish_stove"],
+      "applicableRecipes": ["turkish_coffee"]
+    }
+  ],
+  "grades": {
+    "perfect": { "tipBonus": 0.35, "reputationBonus": 2 },
+    "good": { "tipBonus": 0.18, "reputationBonus": 1 },
+    "miss": { "tipBonus": 0, "reputationBonus": 0 },
+    "burned": { "tipBonus": -0.15, "reputationBonus": -1 }
+  },
+  "latteArt": {
+    "patterns": ["heart", "leaf"],
+    "perfectCoverage": 0.78,
+    "goodCoverage": 0.45,
+    "hitRadiusPx": 26
+  },
+  "turkishFoam": {
+    "riseSpeedPerSec": 0.42,
+    "perfectMin": 0.72,
+    "perfectMax": 0.9,
+    "goodMin": 0.52,
+    "goodMax": 0.96
+  }
+}
+

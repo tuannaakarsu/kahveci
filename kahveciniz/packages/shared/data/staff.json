@@ -1,0 +1,56 @@
+{
+  "maxStaff": 2,
+  "profiles": [
+    {
+      "id": "cashier_intern",
+      "nameKey": "staff.cashier_intern",
+      "role": "cashier",
+      "hireCost": 90,
+      "dailyWage": 40,
+      "actionIntervalSec": 2.4,
+      "errorRate": 0.12,
+      "shirtColor": "#4EA8DE"
+    },
+    {
+      "id": "cashier_pro",
+      "nameKey": "staff.cashier_pro",
+      "role": "cashier",
+      "hireCost": 180,
+      "dailyWage": 75,
+      "actionIntervalSec": 1.1,
+      "errorRate": 0.02,
+      "shirtColor": "#2A9D8F"
+    },
+    {
+      "id": "barista_junior",
+      "nameKey": "staff.barista_junior",
+      "role": "barista",
+      "hireCost": 110,
+      "dailyWage": 50,
+      "actionIntervalSec": 2.2,
+      "errorRate": 0.1,
+      "shirtColor": "#E76F51"
+    },
+    {
+      "id": "barista_master",
+      "nameKey": "staff.barista_master",
+      "role": "barista",
+      "hireCost": 220,
+      "dailyWage": 90,
+      "actionIntervalSec": 1.0,
+      "errorRate": 0.02,
+      "shirtColor": "#9B5DE5"
+    },
+    {
+      "id": "dishwasher_helper",
+      "nameKey": "staff.dishwasher_helper",
+      "role": "dishwasher",
+      "hireCost": 80,
+      "dailyWage": 35,
+      "actionIntervalSec": 2.0,
+      "errorRate": 0.05,
+      "shirtColor": "#52B788"
+    }
+  ]
+}
+

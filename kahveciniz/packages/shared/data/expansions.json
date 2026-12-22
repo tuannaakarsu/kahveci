@@ -1,0 +1,45 @@
+[
+  {
+    "id": "extra_table_2",
+    "nameKey": "expansion.extra_table_2",
+    "descriptionKey": "expansion.extra_table_2.desc",
+    "kind": "table",
+    "cost": 140,
+    "reputationGain": 2,
+    "requires": [],
+    "table": { "id": "table-2", "tileX": 7, "tileY": 5, "seats": 2 }
+  },
+  {
+    "id": "extra_table_3",
+    "nameKey": "expansion.extra_table_3",
+    "descriptionKey": "expansion.extra_table_3.desc",
+    "kind": "table",
+    "cost": 210,
+    "reputationGain": 3,
+    "requires": ["extra_table_2"],
+    "table": { "id": "table-3", "tileX": 9, "tileY": 3, "seats": 2 }
+  },
+  {
+    "id": "restroom",
+    "nameKey": "expansion.restroom",
+    "descriptionKey": "expansion.restroom.desc",
+    "kind": "room",
+    "cost": 220,
+    "reputationGain": 5,
+    "patienceBonusSec": 4,
+    "requires": [],
+    "area": { "x": 0, "y": 0, "w": 2, "h": 3 }
+  },
+  {
+    "id": "kitchen",
+    "nameKey": "expansion.kitchen",
+    "descriptionKey": "expansion.kitchen.desc",
+    "kind": "room",
+    "cost": 320,
+    "reputationGain": 6,
+    "brewSpeedMultiplier": 0.85,
+    "requires": [],
+    "area": { "x": 10, "y": 0, "w": 2, "h": 3 }
+  }
+]
+

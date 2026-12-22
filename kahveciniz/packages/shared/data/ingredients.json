@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "id": "coffee_beans",
+      "nameKey": "ingredient.coffee_beans",
+      "startingStock": 12,
+      "maxStock": 30,
+      "lowThreshold": 3,
+      "packAmount": 10,
+      "packCost": 35
+    },
+    {
+      "id": "cup",
+      "nameKey": "ingredient.cup",
+      "startingStock": 12,
+      "maxStock": 30,
+      "lowThreshold": 3,
+      "packAmount": 10,
+      "packCost": 20
+    },
+    {
+      "id": "milk",
+      "nameKey": "ingredient.milk",
+      "startingStock": 6,
+      "maxStock": 24,
+      "lowThreshold": 2,
+      "packAmount": 8,
+      "packCost": 40
+    },
+    {
+      "id": "turkish_coffee",
+      "nameKey": "ingredient.turkish_coffee",
+      "startingStock": 6,
+      "maxStock": 24,
+      "lowThreshold": 2,
+      "packAmount": 8,
+      "packCost": 35
+    },
+    {
+      "id": "cocoa",
+      "nameKey": "ingredient.cocoa",
+      "startingStock": 6,
+      "maxStock": 24,
+      "lowThreshold": 2,
+      "packAmount": 8,
+      "packCost": 30
+    },
+    {
+      "id": "ice",
+      "nameKey": "ingredient.ice",
+      "startingStock": 6,
+      "maxStock": 24,
+      "lowThreshold": 2,
+      "packAmount": 10,
+      "packCost": 20
+    },
+    {
+      "id": "pastry",
+      "nameKey": "ingredient.pastry",
+      "startingStock": 0,
+      "maxStock": 18,
+      "lowThreshold": 2,
+      "packAmount": 6,
+      "packCost": 55
+    }
+  ],
+  "emergencySupply": {
+    "cost": 0,
+    "grants": {
+      "coffee_beans": 3,
+      "cup": 3
+    }
+  }
+}

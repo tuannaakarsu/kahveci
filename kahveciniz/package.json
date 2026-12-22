@@ -1,0 +1,24 @@
+{
+  "name": "kahveciniz",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:shared": "npm --workspace=@kahveciniz/shared run build",
+    "build": "npm run build:shared && npm --workspace=@kahveciniz/server run build && npm --workspace=@kahveciniz/client run build",
+    "dev:server": "npm --workspace=@kahveciniz/server run dev",
+    "dev:client": "npm --workspace=@kahveciniz/client run dev",
+    "dev": "concurrently -n SERVER,CLIENT -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
+    "typecheck": "npm --workspace=@kahveciniz/shared run typecheck && npm --workspace=@kahveciniz/server run typecheck && npm --workspace=@kahveciniz/client run typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@^4.29.0"
+  }
+}
+

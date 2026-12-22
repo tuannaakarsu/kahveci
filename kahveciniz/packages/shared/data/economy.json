@@ -1,0 +1,55 @@
+{
+  "startingMoney": 100,
+  "startingReputation": 10,
+  "dayDurationSec": 180,
+  "tickRateHz": 20,
+  "playerMoveSpeed": 220,
+  "interactDistance": 96,
+  "tip": {
+    "highPatienceThreshold": 0.65,
+    "mediumPatienceThreshold": 0.35,
+    "highTipRate": 0.25,
+    "mediumTipRate": 0.1,
+    "lowTipRate": 0
+  },
+  "reputation": {
+    "happyGain": 2,
+    "neutralGain": 1,
+    "angryLoss": -3,
+    "minReputation": 0,
+    "maxReputation": 100
+  },
+  "windowCleanBonus": {
+    "reputationGain": 3,
+    "tipBonusRate": 0.15,
+    "dirtSpotCount": 6
+  },
+  "waste": {
+    "costMultiplier": 0.5
+  },
+  "wrongDrinkPenalty": {
+    "patienceDropRatio": 0.25,
+    "reputationDelta": -1
+  },
+  "cafeGrid": {
+    "cols": 12,
+    "rows": 8,
+    "tileSize": 64
+  },
+  "layout": {
+    "counterRow": 2,
+    "counterStartCol": 2,
+    "counterEndCol": 8,
+    "doorTile": { "x": 5, "y": 7 },
+    "registerTile": { "x": 4, "y": 2 },
+    "brewStationTile": { "x": 6, "y": 2 },
+    "pickupTile": { "x": 5, "y": 3 },
+    "queueStartTile": { "x": 4, "y": 4 },
+    "maxQueueLength": 2,
+    "playerSpawnTile": { "x": 5, "y": 1 },
+    "initialTables": [
+      { "id": "table-1", "tileX": 9, "tileY": 5, "seats": 2 }
+    ]
+  }
+}
+

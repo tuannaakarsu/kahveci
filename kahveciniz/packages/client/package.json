@@ -1,0 +1,22 @@
+{
+  "name": "@kahveciniz/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@kahveciniz/shared": "*",
+    "colyseus.js": "^0.15.0",
+    "phaser": "^3.87.0"
+  },
+  "devDependencies": {
+    "rollup": "npm:@rollup/wasm-node@^4.29.0",
+    "vite": "^6.0.5"
+  }
+}
+

@@ -1,0 +1,53 @@
+[
+  {
+    "id": "potted_plant",
+    "nameKey": "decor.potted_plant",
+    "descriptionKey": "decor.potted_plant.desc",
+    "price": 45,
+    "decorScore": 2,
+    "tipBonus": 0.02,
+    "patienceBonusSec": 1.5,
+    "counterZone": "window_side"
+  },
+  {
+    "id": "coffee_poster",
+    "nameKey": "decor.coffee_poster",
+    "descriptionKey": "decor.coffee_poster.desc",
+    "price": 65,
+    "decorScore": 3,
+    "tipBonus": 0.03,
+    "patienceBonusSec": 2.0,
+    "counterZone": "wall"
+  },
+  {
+    "id": "warm_lamp",
+    "nameKey": "decor.warm_lamp",
+    "descriptionKey": "decor.warm_lamp.desc",
+    "price": 110,
+    "decorScore": 4,
+    "tipBonus": 0.04,
+    "patienceBonusSec": 2.5,
+    "counterZone": "ceiling"
+  },
+  {
+    "id": "cozy_rug",
+    "nameKey": "decor.cozy_rug",
+    "descriptionKey": "decor.cozy_rug.desc",
+    "price": 160,
+    "decorScore": 6,
+    "tipBonus": 0.05,
+    "patienceBonusSec": 3.5,
+    "counterZone": "floor"
+  },
+  {
+    "id": "armchair",
+    "nameKey": "decor.armchair",
+    "descriptionKey": "decor.armchair.desc",
+    "price": 240,
+    "decorScore": 8,
+    "tipBonus": 0.07,
+    "patienceBonusSec": 4.5,
+    "counterZone": "seating"
+  }
+]
+

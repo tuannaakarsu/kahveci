@@ -1,0 +1,60 @@
+{
+  "displayDurationSec": 3.0,
+  "impatientThresholdRatio": 0.52,
+  "orderLines": {
+    "regular": [
+      "Bir {recipe} alabilir miyim?",
+      "Taze bir {recipe} lütfen ☕"
+    ],
+    "teen_group": [
+      "Bize {recipe} olsun ya.",
+      "Hızlıca bir {recipe} alalım!"
+    ],
+    "elder": [
+      "Evladım bir sade {recipe} alayım.",
+      "Güzel bir {recipe} içerim."
+    ],
+    "student": [
+      "Ders çalışacağım, bir {recipe} lütfen ☕",
+      "Wi-Fi var mı? Bir {recipe} alayım."
+    ],
+    "business": [
+      "Acelem var, bir {recipe} lütfen!",
+      "Hızlıca bir {recipe}, toplantım var."
+    ]
+  },
+  "impatientLines": {
+    "regular": ["Biraz gecikti sanki..."],
+    "teen_group": ["🙄 Çok bekledik ya!", "🙄 Hâlâ mı gelmedi?"],
+    "elder": ["Acelem yok ama ne zaman gelir?"],
+    "student": ["🙄 Kahvem kaldı sanırım..."],
+    "business": ["😡 Vaktim yok, nerede kaldı?"]
+  },
+  "angryLines": [
+    "😡 Çok bekledik, gidiyoruz!",
+    "😡 Bir daha gelmem!"
+  ],
+  "thankLines": {
+    "happy": [
+      "😍 Harika olmuş, elinize sağlık!",
+      "😍 Mis gibi kokuyor, teşekkürler!"
+    ],
+    "neutral": [
+      "☕ Teşekkürler!",
+      "☕ Sağ olun."
+    ]
+  },
+  "preferenceSuffixes": {
+    "cup": " — karton bardakta lütfen!",
+    "porcelain": " — porselen fincanda lütfen!"
+  },
+  "preferenceMismatchLines": {
+    "cup": ["😒 Karton bardakta istemiştim..."],
+    "porcelain": ["😒 Porselen fincanda istemiştim..."]
+  },
+  "wrongDrinkLines": [
+    "Bu benim siparişim değil!",
+    "Ben bunu istemedim ki!"
+  ]
+}
+
