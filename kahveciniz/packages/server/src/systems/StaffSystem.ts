@@ -31,6 +31,9 @@ export class StaffSystem {
     if (!cfg) {
       return { ok: false, errorKey: "toast.requirementsNotMet" };
     }
+    if (state.level < cfg.unlockLevel) {
+      return { ok: false, errorKey: "toast.requirementsNotMet" };
+    }
     if (state.staff.size >= STAFF_DATA.maxStaff) {
       return {
         ok: false,

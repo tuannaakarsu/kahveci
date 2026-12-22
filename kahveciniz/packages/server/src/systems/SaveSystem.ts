@@ -37,7 +37,8 @@ export class SaveSystem {
   private readonly saveFilePath: string;
 
   constructor(baseDir = process.cwd()) {
-    this.saveDir = path.resolve(baseDir, "saves");
+    const envDir = process.env.SAVE_DIR?.trim();
+    this.saveDir = envDir ? path.resolve(envDir) : path.resolve(baseDir, "saves");
     this.saveFilePath = path.join(this.saveDir, "default_cafe.json");
   }
 
@@ -89,6 +90,8 @@ export class SaveSystem {
         money: state.money,
         reputation: state.reputation,
         day: state.day,
+        level: state.level,
+        completedDays: state.completedDays,
         unlockedEquipment: Array.from(state.unlockedEquipment).filter(
           (x): x is string => typeof x === "string",
         ),
@@ -139,6 +142,10 @@ export class SaveSystem {
     state.money = save.money;
     state.reputation = save.reputation;
     state.day = Math.max(1, save.day);
+    state.level = Math.max(1, save.level ?? 1);
+    state.completedDays = Math.max(0, save.completedDays ?? Math.max(0, state.day - 1));
+    state.lastDayLeveledUp = false;
+    state.lastDayNewlyUnlocked.clear();
     state.dayDuration = ECONOMY_DATA.dayDurationSec;
     state.dayTimeRemaining = ECONOMY_DATA.dayDurationSec;
     state.phase = "open";

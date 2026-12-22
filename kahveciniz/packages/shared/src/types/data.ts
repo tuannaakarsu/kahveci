@@ -69,10 +69,23 @@ export interface EconomyConfig {
 }
 
 export interface UnlockRequirements {
+  minLevel: number;
+}
+
+export interface LevelUnlocksConfig {
   equipment: string[];
+  recipes: string[];
+  skills: string[];
+  pastrySources: Array<"shop_ready" | "bakery_order" | "kitchen_bake">;
+  porcelainTiers: string[];
+  staffProfiles: string[];
+}
+
+export interface LevelConfig {
+  level: number;
+  requiredCompletedDays: number;
   minReputation: number;
-  minDay: number;
-  cost: number;
+  unlocks: LevelUnlocksConfig;
 }
 
 export interface EquipmentConfig {
@@ -203,6 +216,7 @@ export interface DishwareTierConfig {
   id: string;
   nameKey: string;
   descriptionKey: string;
+  unlockLevel: number;
   price: number;
   capacity: number;
   tipBonus: number;
@@ -227,9 +241,7 @@ export interface MinigameSkillConfig {
   id: string;
   nameKey: string;
   descriptionKey: string;
-  cost: number;
-  minReputation: number;
-  requiredEquipment: string[];
+  unlockLevel: number;
   applicableRecipes: string[];
 }
 
@@ -256,6 +268,7 @@ export interface StaffProfileConfig {
   id: string;
   nameKey: string;
   role: StaffRole;
+  unlockLevel: number;
   hireCost: number;
   dailyWage: number;
   actionIntervalSec: number;
@@ -272,10 +285,7 @@ export interface PastrySupplySourceConfig {
   id: "shop_ready" | "bakery_order" | "kitchen_bake";
   nameKey: string;
   descriptionKey: string;
-  unlockedByDefault: boolean;
-  unlockCost: number;
-  minReputation: number;
-  requiresExpansion: string | null;
+  unlockLevel: number;
 }
 
 export interface PastryItemConfig {
@@ -308,6 +318,8 @@ export interface CafeSaveData {
   money: number;
   reputation: number;
   day: number;
+  level?: number;
+  completedDays?: number;
   unlockedEquipment: string[];
   unlockedRecipes: string[];
   inventory: Record<string, number>;

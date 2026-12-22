@@ -1,7 +1,6 @@
 import {
   PASTRIES_BY_ID,
   PASTRIES_DATA,
-  PASTRY_SOURCES_BY_ID,
 } from "@kahveciniz/shared";
 import {
   PastryDisplaySlotState,
@@ -20,46 +19,22 @@ export type PastryActionResult<T = undefined> =
 export class PastrySystem {
   public initialize(state: CafeState): void {
     state.unlockedPastrySources.clear();
-    for (const src of PASTRIES_DATA.supplySources) {
-      if (src.unlockedByDefault) {
-        state.unlockedPastrySources.push(src.id);
-      }
-    }
-
     state.pastryDisplay.clear();
     for (const item of PASTRIES_DATA.items) {
       const slot = new PastryDisplaySlotState();
       slot.pastryId = item.id;
-      slot.freshCount = item.id === "croissant" ? 2 : 0;
+      slot.freshCount = 0;
       slot.staleCount = 0;
       state.pastryDisplay.set(item.id, slot);
     }
   }
 
   public unlockSource(
-    state: CafeState,
-    sourceId: "shop_ready" | "bakery_order" | "kitchen_bake",
+    _state: CafeState,
+    _sourceId: "shop_ready" | "bakery_order" | "kitchen_bake",
   ): PastryActionResult<{ nameKey: string }> {
-    const cfg = PASTRY_SOURCES_BY_ID[sourceId];
-    if (!cfg) {
-      return { ok: false, errorKey: "toast.requirementsNotMet" };
-    }
-    if (state.unlockedPastrySources.includes(sourceId)) {
-      return { ok: false, errorKey: "toast.alreadyOwned" };
-    }
-    if (state.reputation < cfg.minReputation) {
-      return { ok: false, errorKey: "toast.requirementsNotMet" };
-    }
-    if (cfg.requiresExpansion && !state.unlockedExpansions.includes(cfg.requiresExpansion)) {
-      return { ok: false, errorKey: "toast.requirementsNotMet" };
-    }
-    if (state.money < cfg.unlockCost) {
-      return { ok: false, errorKey: "toast.notEnoughMoney" };
-    }
-
-    state.money -= cfg.unlockCost;
-    state.unlockedPastrySources.push(sourceId);
-    return { ok: true, data: { nameKey: cfg.nameKey } };
+    // R1: Tatlı tedarik kademeleri seviye ile otomatik açılır.
+    return { ok: false, errorKey: "toast.requirementsNotMet" };
   }
 
   public restockPastry(

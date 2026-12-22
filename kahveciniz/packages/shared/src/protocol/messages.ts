@@ -170,6 +170,13 @@ export interface ToastEventPayload {
 
 export interface DaySummaryEventPayload {
   day: number;
+  level: number;
+  completedDays: number;
+  leveledUp: boolean;
+  newlyUnlockedKeys: string[];
+  nextLevelNumber: number | null;
+  nextLevelMissingDays: number;
+  nextLevelMissingRep: number;
   revenue: number;
   tips: number;
   wages: number;

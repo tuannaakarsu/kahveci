@@ -4,7 +4,6 @@ import {
   DISHWARE_DATA,
   EQUIPMENT_BY_ID,
   EQUIPMENT_DATA,
-  evaluateUnlockRequirements,
   INGREDIENTS_BY_ID,
   INGREDIENTS_DATA,
   MINIGAMES_DATA,
@@ -13,7 +12,6 @@ import {
   RECIPES_DATA,
   STAFF_DATA,
   t,
-  type UnlockRequirements,
 } from "@kahveciniz/shared";
 import { networkClient, type SyncedCafeState } from "../network/NetworkClient.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
@@ -255,8 +253,24 @@ export class ShopModal {
           },
           52,
         );
+      } else if (state.level < profile.unlockLevel) {
+        this.drawRowCard(
+          cx,
+          rowY,
+          `${t(profile.nameKey)} (${t(`role.${profile.role}`)})`,
+          stats,
+          {
+            kind: "locked",
+            label: t("shop.unlockAtLevel", { level: profile.unlockLevel }),
+          },
+          52,
+        );
       } else {
         const canHire = hiredCount < STAFF_DATA.maxStaff && state.money >= profile.hireCost;
+        const hireLabel =
+          profile.hireCost > 0
+            ? t("staff.hire", { cost: profile.hireCost })
+            : t("staff.hireFree", { wage: profile.dailyWage });
         this.drawRowCard(
           cx,
           rowY,
@@ -265,12 +279,12 @@ export class ShopModal {
           canHire
             ? {
                 kind: "buy",
-                label: t("staff.hire", { cost: profile.hireCost }),
+                label: hireLabel,
                 onClick: () => networkClient.sendHireStaff(profile.id),
               }
             : {
                 kind: "locked",
-                label: t("staff.hire", { cost: profile.hireCost }),
+                label: hireLabel,
               },
           52,
         );
@@ -321,7 +335,6 @@ export class ShopModal {
     const unlockedEq = Array.from(state.unlockedEquipment);
     const unlockedSkills = Array.from(state.unlockedSkills);
     const unlockedPastrySources = Array.from(state.unlockedPastrySources);
-    const unlockedExp = Array.from(state.unlockedExpansions);
     const currentTierIdx = DISHWARE_DATA.tiers.findIndex((tItem) => tItem.id === state.porcelainTier);
 
     type EquipRow =
@@ -333,9 +346,9 @@ export class ShopModal {
     const allRows: EquipRow[] = [
       ...EQUIPMENT_DATA.map((eq): EquipRow => ({ kind: "eq", id: eq.id })),
       ...MINIGAMES_DATA.skills.map((sk): EquipRow => ({ kind: "skill", skillId: sk.id })),
-      ...PASTRIES_DATA.supplySources
-        .filter((s) => !s.unlockedByDefault)
-        .map((s): EquipRow => ({ kind: "pastrySource", sourceId: s.id })),
+      ...PASTRIES_DATA.supplySources.map(
+        (s): EquipRow => ({ kind: "pastrySource", sourceId: s.id }),
+      ),
       ...DISHWARE_DATA.tiers.map(
         (tier, tierIdx): EquipRow => ({ kind: "porcelain", tierId: tier.id, tierIdx }),
       ),
@@ -352,26 +365,14 @@ export class ShopModal {
         const src = PASTRIES_DATA.supplySources.find((s) => s.id === row.sourceId);
         if (!src) return;
         const owned = unlockedPastrySources.includes(src.id);
-        const hasExp = !src.requiresExpansion || unlockedExp.includes(src.requiresExpansion);
-        const hasRep = state.reputation >= src.minReputation;
-        const canBuy = !owned && hasExp && hasRep && state.money >= src.unlockCost;
         this.drawRowCard(
           cx,
           rowY,
           t(src.nameKey),
           t(src.descriptionKey),
           owned
-            ? { kind: "owned", label: t("shop.owned") }
-            : canBuy
-              ? {
-                  kind: "buy",
-                  label: t("shop.buy", { cost: src.unlockCost }),
-                  onClick: () => networkClient.sendUnlockPastrySource(src.id),
-                }
-              : {
-                  kind: "locked",
-                  label: hasExp && hasRep ? t("shop.buy", { cost: src.unlockCost }) : t("shop.locked"),
-                },
+            ? { kind: "owned", label: t("shop.ownedLevel", { level: src.unlockLevel }) }
+            : { kind: "locked", label: t("shop.unlockAtLevel", { level: src.unlockLevel }) },
           58,
         );
         return;
@@ -380,26 +381,14 @@ export class ShopModal {
         const skill = MINIGAMES_DATA.skills.find((s) => s.id === row.skillId);
         if (!skill) return;
         const owned = unlockedSkills.includes(skill.id);
-        const hasEq = skill.requiredEquipment.every((eq) => unlockedEq.includes(eq));
-        const hasRep = state.reputation >= skill.minReputation;
-        const canBuy = !owned && hasEq && hasRep && state.money >= skill.cost;
         this.drawRowCard(
           cx,
           rowY,
           t(skill.nameKey),
           t(skill.descriptionKey),
           owned
-            ? { kind: "owned", label: t("shop.owned") }
-            : canBuy
-              ? {
-                  kind: "buy",
-                  label: t("shop.buy", { cost: skill.cost }),
-                  onClick: () => networkClient.sendBuySkill(skill.id),
-                }
-              : {
-                  kind: "locked",
-                  label: hasEq && hasRep ? t("shop.buy", { cost: skill.cost }) : t("shop.locked"),
-                },
+            ? { kind: "owned", label: t("shop.ownedLevel", { level: skill.unlockLevel }) }
+            : { kind: "locked", label: t("shop.unlockAtLevel", { level: skill.unlockLevel }) },
           58,
         );
         return;
@@ -407,8 +396,9 @@ export class ShopModal {
       if (row.kind === "porcelain") {
         const tier = DISHWARE_DATA.tiers[row.tierIdx];
         if (!tier) return;
-        const owned = row.tierIdx <= currentTierIdx;
-        const canBuy = !owned && state.money >= tier.price;
+        const owned = currentTierIdx >= 0 && row.tierIdx <= currentTierIdx;
+        const levelMet = state.level >= tier.unlockLevel;
+        const canBuy = !owned && levelMet && tier.price > 0 && state.money >= tier.price;
         this.drawRowCard(
           cx,
           rowY,
@@ -416,13 +406,15 @@ export class ShopModal {
           t(tier.descriptionKey),
           owned
             ? { kind: "owned", label: t("shop.owned") }
-            : canBuy
-              ? {
-                  kind: "buy",
-                  label: t("shop.buy", { cost: tier.price }),
-                  onClick: () => networkClient.sendBuyPorcelainTier(tier.id),
-                }
-              : { kind: "locked", label: t("shop.buy", { cost: tier.price }) },
+            : !levelMet
+              ? { kind: "locked", label: t("shop.unlockAtLevel", { level: tier.unlockLevel }) }
+              : canBuy
+                ? {
+                    kind: "buy",
+                    label: t("shop.buy", { cost: tier.price }),
+                    onClick: () => networkClient.sendBuyPorcelainTier(tier.id),
+                  }
+                : { kind: "locked", label: t("shop.buy", { cost: tier.price }) },
           58,
         );
         return;
@@ -431,30 +423,16 @@ export class ShopModal {
       const eq = EQUIPMENT_BY_ID[row.id];
       if (!eq) return;
       const owned = unlockedEq.includes(eq.id);
-      const evalRes = evaluateUnlockRequirements(eq.unlockRequirements, {
-        money: state.money,
-        reputation: state.reputation,
-        day: state.day,
-        unlockedEquipment: unlockedEq,
-      });
+      const reqLevel = eq.unlockRequirements?.minLevel ?? 1;
 
       this.drawRowCard(
         cx,
         rowY,
         t(eq.nameKey),
-        `${t(eq.descriptionKey)}${owned ? "" : this.formatRequirements(eq.unlockRequirements)}`,
+        t(eq.descriptionKey),
         owned
-          ? { kind: "owned", label: t("shop.owned") }
-          : evalRes.canUnlock
-            ? {
-                kind: "buy",
-                label: t("shop.buy", { cost: eq.unlockRequirements?.cost ?? 0 }),
-                onClick: () => networkClient.sendBuyEquipment(eq.id),
-              }
-            : {
-                kind: "locked",
-                label: this.formatLockButtonLabel(evalRes, eq.unlockRequirements?.cost ?? 0),
-              },
+          ? { kind: "owned", label: t("shop.ownedLevel", { level: reqLevel }) }
+          : { kind: "locked", label: t("shop.unlockAtLevel", { level: reqLevel }) },
         58,
       );
     });
@@ -463,7 +441,6 @@ export class ShopModal {
   }
 
   private renderRecipesTab(state: SyncedCafeState, cx: number, startY: number): void {
-    const unlockedEq = Array.from(state.unlockedEquipment);
     const unlockedRec = Array.from(state.unlockedRecipes);
     const pageSize = 5;
     const totalPages = Math.max(1, Math.ceil(RECIPES_DATA.length / pageSize));
@@ -473,17 +450,12 @@ export class ShopModal {
     slice.forEach((recipe, idx) => {
       const rowY = startY + idx * 54;
       const owned = unlockedRec.includes(recipe.id);
-      const evalRes = evaluateUnlockRequirements(recipe.unlockRequirements, {
-        money: state.money,
-        reputation: state.reputation,
-        day: state.day,
-        unlockedEquipment: unlockedEq,
-      });
+      const reqLevel = recipe.unlockRequirements?.minLevel ?? 1;
 
       const ingSummary = Object.keys(recipe.ingredients)
         .map((id) => t(`ingredient.${id}`))
         .join(" + ");
-      const sub = `Satış: ${recipe.price} TL • ${ingSummary}${owned ? "" : this.formatRequirements(recipe.unlockRequirements)}`;
+      const sub = `Satış: ${recipe.price} TL • ${ingSummary}`;
 
       this.drawRowCard(
         cx,
@@ -491,17 +463,8 @@ export class ShopModal {
         t(recipe.nameKey),
         sub,
         owned
-          ? { kind: "owned", label: t("shop.owned") }
-          : evalRes.canUnlock
-            ? {
-                kind: "buy",
-                label: t("shop.buy", { cost: recipe.unlockRequirements?.cost ?? 0 }),
-                onClick: () => networkClient.sendBuyRecipe(recipe.id),
-              }
-            : {
-                kind: "locked",
-                label: this.formatLockButtonLabel(evalRes, recipe.unlockRequirements?.cost ?? 0),
-              },
+          ? { kind: "owned", label: t("shop.ownedLevel", { level: reqLevel }) }
+          : { kind: "locked", label: t("shop.unlockAtLevel", { level: reqLevel }) },
         46,
       );
     });
@@ -692,41 +655,6 @@ export class ShopModal {
     }
   }
 
-  private formatLockButtonLabel(
-    evalRes: ReturnType<typeof evaluateUnlockRequirements>,
-    cost: number,
-  ): string {
-    if (evalRes.missingEquipment.length > 0) {
-      const firstEq = EQUIPMENT_BY_ID[evalRes.missingEquipment[0] ?? ""];
-      return firstEq ? `Gerekli: ${t(firstEq.nameKey).split(" ")[0]}` : t("shop.locked");
-    }
-    if (evalRes.needsDay !== null) {
-      return t("shop.reqDay", { value: evalRes.needsDay });
-    }
-    if (evalRes.needsReputation !== null) {
-      return t("shop.reqRep", { value: evalRes.needsReputation });
-    }
-    return t("shop.buy", { cost });
-  }
-
-  private formatRequirements(req: UnlockRequirements | null): string {
-    if (!req) {
-      return "";
-    }
-    const parts: string[] = [];
-    for (const eqId of req.equipment) {
-      const eq = EQUIPMENT_BY_ID[eqId];
-      parts.push(t("shop.reqEquip", { name: eq ? t(eq.nameKey) : eqId }));
-    }
-    if (req.minReputation > 0) {
-      parts.push(t("shop.reqRep", { value: req.minReputation }));
-    }
-    if (req.minDay > 1) {
-      parts.push(t("shop.reqDay", { value: req.minDay }));
-    }
-    return parts.length > 0 ? `  [Gerekli: ${parts.join(", ")}]` : "";
-  }
-
   private canClaimEmergency(state: SyncedCafeState): boolean {
     const basic = RECIPES_BY_ID.filter_coffee;
     if (!basic) {
@@ -754,7 +682,7 @@ export class ShopModal {
     const stf = Array.from(state.staff.values()).map((s) => `${s.id}:${s.profileId}`).join(",");
     const skl = Array.from(state.unlockedSkills).join(",");
     const pSrc = Array.from(state.unlockedPastrySources).join(",");
-    return `${this.activeTab}|${this.page}|${state.money}|${state.reputation}|${state.day}|${state.porcelainTier}|${eq}|${rec}|${inv}|${dec}|${stf}|${skl}|${pSrc}`;
+    return `${this.activeTab}|${this.page}|${state.money}|${state.reputation}|${state.day}|${state.level}|${state.porcelainTier}|${eq}|${rec}|${inv}|${dec}|${stf}|${skl}|${pSrc}`;
   }
 }
 

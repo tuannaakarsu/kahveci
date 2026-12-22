@@ -7,7 +7,10 @@
   ],
   "scripts": {
     "build:shared": "npm --workspace=@kahveciniz/shared run build",
+    "build:client": "npm run build:shared && npm --workspace=@kahveciniz/client run build",
+    "build:server": "npm run build:shared && npm --workspace=@kahveciniz/server run build",
     "build": "npm run build:shared && npm --workspace=@kahveciniz/server run build && npm --workspace=@kahveciniz/client run build",
+    "start:server": "npm --workspace=@kahveciniz/server run start",
     "dev:server": "npm --workspace=@kahveciniz/server run dev",
     "dev:client": "npm --workspace=@kahveciniz/client run dev",
     "dev": "concurrently -n SERVER,CLIENT -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",

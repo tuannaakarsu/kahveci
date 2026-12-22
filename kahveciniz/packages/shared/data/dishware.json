@@ -1,5 +1,5 @@
 {
-  "startingPorcelainTier": "basic_porcelain",
+  "startingPorcelainTier": "",
   "washTimeSec": 2.4,
   "mismatchPenalty": {
     "tipMultiplier": 0.45,
@@ -10,6 +10,7 @@
       "id": "basic_porcelain",
       "nameKey": "dishware.basic_porcelain",
       "descriptionKey": "dishware.basic_porcelain.desc",
+      "unlockLevel": 3,
       "price": 0,
       "capacity": 4,
       "tipBonus": 0.05,
@@ -20,6 +21,7 @@
       "id": "pastel_porcelain",
       "nameKey": "dishware.pastel_porcelain",
       "descriptionKey": "dishware.pastel_porcelain.desc",
+      "unlockLevel": 5,
       "price": 150,
       "capacity": 6,
       "tipBonus": 0.12,
@@ -30,6 +32,7 @@
       "id": "gold_rim_porcelain",
       "nameKey": "dishware.gold_rim_porcelain",
       "descriptionKey": "dishware.gold_rim_porcelain.desc",
+      "unlockLevel": 7,
       "price": 320,
       "capacity": 8,
       "tipBonus": 0.2,
@@ -38,4 +41,3 @@
     }
   ]
 }
-

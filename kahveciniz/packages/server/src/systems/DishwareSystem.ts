@@ -11,14 +11,26 @@ export type DishwareActionResult<T = undefined> =
  */
 export class DishwareSystem {
   public initialize(state: CafeState): void {
-    const startTier = DISHWARE_BY_ID[DISHWARE_DATA.startingPorcelainTier] ?? DISHWARE_DATA.tiers[0];
-    state.porcelainTier = startTier ? startTier.id : "basic_porcelain";
-    state.maxPorcelain = startTier ? startTier.capacity : 4;
+    // R1/R2: L1-L2'de porselen kapalı; L3'te çırakla birlikte basic_porcelain ücretsiz açılır
+    const startTier = DISHWARE_DATA.startingPorcelainTier
+      ? DISHWARE_BY_ID[DISHWARE_DATA.startingPorcelainTier]
+      : undefined;
+    state.porcelainTier = startTier ? startTier.id : "";
+    state.maxPorcelain = startTier ? startTier.capacity : 0;
     state.cleanPorcelain = state.maxPorcelain;
     state.dirtyInSink = 0;
     state.sinkWashProgress = 0;
     state.sinkWashDuration = 0;
     state.sinkWashing = false;
+  }
+
+  public grantFreeTier(state: CafeState, tierId: string): void {
+    const target = DISHWARE_BY_ID[tierId];
+    if (!target) return;
+    const extraCups = Math.max(0, target.capacity - state.maxPorcelain);
+    state.porcelainTier = target.id;
+    state.maxPorcelain = target.capacity;
+    state.cleanPorcelain = Math.min(state.maxPorcelain, state.cleanPorcelain + extraCups);
   }
 
   public resetForNewDay(state: CafeState): void {
@@ -123,6 +135,9 @@ export class DishwareSystem {
   ): DishwareActionResult<{ tierId: string; nameKey: string }> {
     const target = DISHWARE_BY_ID[tierId];
     if (!target) {
+      return { ok: false, errorKey: "toast.requirementsNotMet" };
+    }
+    if (state.level < target.unlockLevel) {
       return { ok: false, errorKey: "toast.requirementsNotMet" };
     }
     const currentIdx = DISHWARE_DATA.tiers.findIndex((t) => t.id === state.porcelainTier);

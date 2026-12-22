@@ -8,28 +8,19 @@
       "id": "shop_ready",
       "nameKey": "pastrySource.shop_ready",
       "descriptionKey": "pastrySource.shop_ready.desc",
-      "unlockedByDefault": true,
-      "unlockCost": 0,
-      "minReputation": 0,
-      "requiresExpansion": null
+      "unlockLevel": 6
     },
     {
       "id": "bakery_order",
       "nameKey": "pastrySource.bakery_order",
       "descriptionKey": "pastrySource.bakery_order.desc",
-      "unlockedByDefault": false,
-      "unlockCost": 140,
-      "minReputation": 20,
-      "requiresExpansion": null
+      "unlockLevel": 6
     },
     {
       "id": "kitchen_bake",
       "nameKey": "pastrySource.kitchen_bake",
       "descriptionKey": "pastrySource.kitchen_bake.desc",
-      "unlockedByDefault": false,
-      "unlockCost": 220,
-      "minReputation": 25,
-      "requiresExpansion": "kitchen"
+      "unlockLevel": 7
     }
   ],
   "items": [
@@ -83,4 +74,3 @@
     }
   ]
 }
-

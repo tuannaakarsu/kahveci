@@ -136,6 +136,10 @@ export interface SyncedCafeState {
   money: number;
   reputation: number;
   day: number;
+  level: number;
+  completedDays: number;
+  lastDayLeveledUp: boolean;
+  lastDayNewlyUnlocked: Iterable<string>;
   dayTimeRemaining: number;
   dayDuration: number;
   phase: DayPhase;

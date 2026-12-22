@@ -5,18 +5,14 @@
       "id": "latte_art_kit",
       "nameKey": "skill.latte_art_kit",
       "descriptionKey": "skill.latte_art_kit.desc",
-      "cost": 120,
-      "minReputation": 12,
-      "requiredEquipment": ["espresso_machine"],
+      "unlockLevel": 4,
       "applicableRecipes": ["latte", "cappuccino", "flat_white", "mocha"]
     },
     {
       "id": "turkish_foam_course",
       "nameKey": "skill.turkish_foam_course",
       "descriptionKey": "skill.turkish_foam_course.desc",
-      "cost": 100,
-      "minReputation": 12,
-      "requiredEquipment": ["turkish_stove"],
+      "unlockLevel": 7,
       "applicableRecipes": ["turkish_coffee"]
     }
   ],
@@ -40,4 +36,3 @@
     "goodMax": 0.96
   }
 }
-

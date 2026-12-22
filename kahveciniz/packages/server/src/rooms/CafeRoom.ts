@@ -56,6 +56,7 @@ import { DecorSystem } from "../systems/DecorSystem.js";
 import { DishwareSystem } from "../systems/DishwareSystem.js";
 import { EconomySystem } from "../systems/EconomySystem.js";
 import { InventorySystem } from "../systems/InventorySystem.js";
+import { LevelSystem } from "../systems/LevelSystem.js";
 import { OrderSystem } from "../systems/OrderSystem.js";
 import { PastrySystem } from "../systems/PastrySystem.js";
 import { ProgressionSystem } from "../systems/ProgressionSystem.js";
@@ -72,6 +73,7 @@ const PLAYER_COLORS = ["#2A9D8F", "#E76F51", "#457B9D", "#9B5DE5"];
 export class CafeRoom extends Room<CafeState> {
   private readonly economy = new EconomySystem();
   private readonly progression = new ProgressionSystem();
+  private readonly levels = new LevelSystem();
   private readonly inventory = new InventorySystem();
   private readonly decor = new DecorSystem();
   private readonly dishware = new DishwareSystem();
@@ -107,6 +109,7 @@ export class CafeRoom extends Room<CafeState> {
         saveSystem.applySave(this.state, saved);
       }
     }
+    this.levels.applyUnlocksUpToLevel(this.state, this.state.level, this.dishware);
 
     this.registerMessageHandlers();
 
@@ -594,32 +597,9 @@ export class CafeRoom extends Room<CafeState> {
       this.broadcastToast("toast.washStarted", "info");
     });
 
-    this.onMessage<BuySkillPayload>(ClientMessage.BUY_SKILL, (client, payload) => {
-      if (!payload?.skillId) {
-        return;
-      }
-      const cfg = MINIGAME_SKILLS_BY_ID[payload.skillId];
-      if (!cfg) {
-        return;
-      }
-      if (this.state.unlockedSkills.includes(cfg.id)) {
-        this.sendToast(client, "toast.alreadyOwned", "info");
-        return;
-      }
-      const hasEq = cfg.requiredEquipment.every((eq) =>
-        this.state.unlockedEquipment.includes(eq),
-      );
-      if (!hasEq || this.state.reputation < cfg.minReputation) {
-        this.sendToast(client, "toast.requirementsNotMet", "warning");
-        return;
-      }
-      if (this.state.money < cfg.cost) {
-        this.sendToast(client, "toast.notEnoughMoney", "warning");
-        return;
-      }
-      this.state.money -= cfg.cost;
-      this.state.unlockedSkills.push(cfg.id);
-      this.broadcastToast("toast.skillBought", "success", { name: cfg.nameKey });
+    this.onMessage<BuySkillPayload>(ClientMessage.BUY_SKILL, (client) => {
+      // R1: Beceriler seviye (levels.json) ile otomatik açılır.
+      this.sendToast(client, "toast.requirementsNotMet", "warning");
     });
 
     this.onMessage<SetMinigameActivePayload>(
@@ -984,11 +964,19 @@ export class CafeRoom extends Room<CafeState> {
     });
 
     const wagesPaid = this.staff.payDailyWages(this.state);
+    const levelRes = this.levels.evaluateDayEndLevelUp(this.state, this.dishware);
     // Gün sonunda otomatik kayıt
     saveSystem.saveState(this.state);
 
     const summary: DaySummaryEventPayload = {
       day: this.state.day,
+      level: this.state.level,
+      completedDays: this.state.completedDays,
+      leveledUp: levelRes.leveledUp,
+      newlyUnlockedKeys: levelRes.newlyUnlockedKeys,
+      nextLevelNumber: levelRes.nextLevelNumber,
+      nextLevelMissingDays: levelRes.nextLevelMissingDays,
+      nextLevelMissingRep: levelRes.nextLevelMissingRep,
       revenue: this.state.dailyRevenue,
       tips: this.state.dailyTips,
       wages: wagesPaid,

@@ -5,30 +5,9 @@
     "equipmentId": "filter_brewer",
     "price": 35,
     "brewTimeSec": 3.0,
-    "ingredients": {
-      "coffee_beans": 1,
-      "cup": 1
-    },
+    "ingredients": { "coffee_beans": 1, "cup": 1 },
     "unlockedByDefault": true,
     "unlockRequirements": null
-  },
-  {
-    "id": "turkish_coffee",
-    "nameKey": "recipe.turkish_coffee",
-    "equipmentId": "turkish_stove",
-    "price": 45,
-    "brewTimeSec": 3.6,
-    "ingredients": {
-      "turkish_coffee": 1,
-      "cup": 1
-    },
-    "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["turkish_stove"],
-      "minReputation": 12,
-      "minDay": 1,
-      "cost": 40
-    }
   },
   {
     "id": "americano",
@@ -36,17 +15,9 @@
     "equipmentId": "espresso_machine",
     "price": 48,
     "brewTimeSec": 3.2,
-    "ingredients": {
-      "coffee_beans": 1,
-      "cup": 1
-    },
+    "ingredients": { "coffee_beans": 1, "cup": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 14,
-      "minDay": 1,
-      "cost": 60
-    }
+    "unlockRequirements": { "minLevel": 2 }
   },
   {
     "id": "cortado",
@@ -54,37 +25,9 @@
     "equipmentId": "espresso_machine",
     "price": 54,
     "brewTimeSec": 3.4,
-    "ingredients": {
-      "coffee_beans": 1,
-      "milk": 1,
-      "cup": 1
-    },
+    "ingredients": { "coffee_beans": 1, "milk": 1, "cup": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 15,
-      "minDay": 1,
-      "cost": 70
-    }
-  },
-  {
-    "id": "hot_chocolate",
-    "nameKey": "recipe.hot_chocolate",
-    "equipmentId": "chocolate_machine",
-    "price": 58,
-    "brewTimeSec": 3.4,
-    "ingredients": {
-      "cocoa": 1,
-      "milk": 1,
-      "cup": 1
-    },
-    "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["chocolate_machine"],
-      "minReputation": 15,
-      "minDay": 1,
-      "cost": 75
-    }
+    "unlockRequirements": { "minLevel": 2 }
   },
   {
     "id": "cappuccino",
@@ -92,18 +35,9 @@
     "equipmentId": "espresso_machine",
     "price": 60,
     "brewTimeSec": 3.6,
-    "ingredients": {
-      "coffee_beans": 1,
-      "milk": 1,
-      "cup": 1
-    },
+    "ingredients": { "coffee_beans": 1, "milk": 1, "cup": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 17,
-      "minDay": 1,
-      "cost": 85
-    }
+    "unlockRequirements": { "minLevel": 3 }
   },
   {
     "id": "latte",
@@ -111,18 +45,9 @@
     "equipmentId": "espresso_machine",
     "price": 64,
     "brewTimeSec": 3.8,
-    "ingredients": {
-      "coffee_beans": 1,
-      "milk": 1,
-      "cup": 1
-    },
+    "ingredients": { "coffee_beans": 1, "milk": 1, "cup": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 18,
-      "minDay": 1,
-      "cost": 95
-    }
+    "unlockRequirements": { "minLevel": 4 }
   },
   {
     "id": "flat_white",
@@ -130,39 +55,9 @@
     "equipmentId": "espresso_machine",
     "price": 66,
     "brewTimeSec": 3.8,
-    "ingredients": {
-      "coffee_beans": 1,
-      "milk": 1,
-      "cup": 1
-    },
+    "ingredients": { "coffee_beans": 1, "milk": 1, "cup": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 19,
-      "minDay": 2,
-      "cost": 100
-    }
-  },
-  {
-    "id": "mocha",
-    "nameKey": "recipe.mocha",
-    "equipmentId": "espresso_machine",
-    "secondaryEquipmentId": "chocolate_machine",
-    "price": 72,
-    "brewTimeSec": 4.0,
-    "ingredients": {
-      "coffee_beans": 1,
-      "cocoa": 1,
-      "milk": 1,
-      "cup": 1
-    },
-    "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine", "chocolate_machine"],
-      "minReputation": 20,
-      "minDay": 2,
-      "cost": 115
-    }
+    "unlockRequirements": { "minLevel": 4 }
   },
   {
     "id": "iced_latte",
@@ -170,19 +65,9 @@
     "equipmentId": "ice_machine",
     "price": 76,
     "brewTimeSec": 3.5,
-    "ingredients": {
-      "coffee_beans": 1,
-      "milk": 1,
-      "ice": 1,
-      "cup": 1
-    },
+    "ingredients": { "coffee_beans": 1, "milk": 1, "ice": 1, "cup": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["ice_machine"],
-      "minReputation": 22,
-      "minDay": 2,
-      "cost": 110
-    }
+    "unlockRequirements": { "minLevel": 5 }
   },
   {
     "id": "croissant",
@@ -190,16 +75,9 @@
     "equipmentId": "pastry_case",
     "price": 85,
     "brewTimeSec": 2.0,
-    "ingredients": {
-      "pastry": 1
-    },
+    "ingredients": { "pastry": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["pastry_case"],
-      "minReputation": 16,
-      "minDay": 1,
-      "cost": 60
-    }
+    "unlockRequirements": { "minLevel": 6 }
   },
   {
     "id": "brownie",
@@ -207,16 +85,19 @@
     "equipmentId": "pastry_case",
     "price": 95,
     "brewTimeSec": 2.0,
-    "ingredients": {
-      "pastry": 1
-    },
+    "ingredients": { "pastry": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["pastry_case"],
-      "minReputation": 18,
-      "minDay": 1,
-      "cost": 75
-    }
+    "unlockRequirements": { "minLevel": 6 }
+  },
+  {
+    "id": "turkish_coffee",
+    "nameKey": "recipe.turkish_coffee",
+    "equipmentId": "turkish_stove",
+    "price": 52,
+    "brewTimeSec": 3.6,
+    "ingredients": { "turkish_coffee": 1, "cup": 1 },
+    "unlockedByDefault": false,
+    "unlockRequirements": { "minLevel": 7 }
   },
   {
     "id": "cheesecake",
@@ -224,16 +105,30 @@
     "equipmentId": "pastry_case",
     "price": 105,
     "brewTimeSec": 2.0,
-    "ingredients": {
-      "pastry": 1
-    },
+    "ingredients": { "pastry": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["pastry_case"],
-      "minReputation": 20,
-      "minDay": 2,
-      "cost": 90
-    }
+    "unlockRequirements": { "minLevel": 7 }
+  },
+  {
+    "id": "hot_chocolate",
+    "nameKey": "recipe.hot_chocolate",
+    "equipmentId": "chocolate_machine",
+    "price": 62,
+    "brewTimeSec": 3.4,
+    "ingredients": { "cocoa": 1, "milk": 1, "cup": 1 },
+    "unlockedByDefault": false,
+    "unlockRequirements": { "minLevel": 8 }
+  },
+  {
+    "id": "mocha",
+    "nameKey": "recipe.mocha",
+    "equipmentId": "espresso_machine",
+    "secondaryEquipmentId": "chocolate_machine",
+    "price": 74,
+    "brewTimeSec": 4.0,
+    "ingredients": { "coffee_beans": 1, "cocoa": 1, "milk": 1, "cup": 1 },
+    "unlockedByDefault": false,
+    "unlockRequirements": { "minLevel": 8 }
   },
   {
     "id": "tiramisu",
@@ -241,15 +136,8 @@
     "equipmentId": "pastry_case",
     "price": 118,
     "brewTimeSec": 2.0,
-    "ingredients": {
-      "pastry": 1
-    },
+    "ingredients": { "pastry": 1 },
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["pastry_case"],
-      "minReputation": 24,
-      "minDay": 2,
-      "cost": 110
-    }
+    "unlockRequirements": { "minLevel": 8 }
   }
 ]

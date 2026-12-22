@@ -10,6 +10,7 @@ import staffJson from "../data/staff.json" with { type: "json" };
 import dishwareJson from "../data/dishware.json" with { type: "json" };
 import minigamesJson from "../data/minigames.json" with { type: "json" };
 import pastriesJson from "../data/pastries.json" with { type: "json" };
+import levelsJson from "../data/levels.json" with { type: "json" };
 import type {
   BubblesDataConfig,
   CustomersDataConfig,
@@ -20,6 +21,7 @@ import type {
   EquipmentConfig,
   ExpansionConfig,
   IngredientsDataConfig,
+  LevelConfig,
   MinigamesDataConfig,
   MinigameSkillConfig,
   PastriesDataConfig,
@@ -42,6 +44,7 @@ export const STAFF_DATA: StaffDataConfig = staffJson as StaffDataConfig;
 export const DISHWARE_DATA: DishwareDataConfig = dishwareJson as DishwareDataConfig;
 export const MINIGAMES_DATA: MinigamesDataConfig = minigamesJson as MinigamesDataConfig;
 export const PASTRIES_DATA: PastriesDataConfig = pastriesJson as PastriesDataConfig;
+export const LEVELS_DATA: LevelConfig[] = levelsJson as LevelConfig[];
 
 export const EQUIPMENT_BY_ID: Record<string, EquipmentConfig> = Object.fromEntries(
   EQUIPMENT_DATA.map((item) => [item.id, item]),
@@ -85,5 +88,9 @@ export const PASTRIES_BY_ID: Record<string, PastryItemConfig> = Object.fromEntri
 
 export const PASTRY_SOURCES_BY_ID: Record<string, PastrySupplySourceConfig> = Object.fromEntries(
   PASTRIES_DATA.supplySources.map((item) => [item.id, item]),
+);
+
+export const LEVELS_BY_NUMBER: Record<number, LevelConfig> = Object.fromEntries(
+  LEVELS_DATA.map((item) => [item.level, item]),
 );
 

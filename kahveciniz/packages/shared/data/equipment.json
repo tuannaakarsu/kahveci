@@ -7,63 +7,38 @@
     "unlockRequirements": null
   },
   {
-    "id": "turkish_stove",
-    "nameKey": "equipment.turkish_stove",
-    "descriptionKey": "equipment.turkish_stove.desc",
-    "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["filter_brewer"],
-      "minReputation": 12,
-      "minDay": 1,
-      "cost": 130
-    }
-  },
-  {
     "id": "espresso_machine",
     "nameKey": "equipment.espresso_machine",
     "descriptionKey": "equipment.espresso_machine.desc",
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["filter_brewer"],
-      "minReputation": 14,
-      "minDay": 1,
-      "cost": 180
-    }
-  },
-  {
-    "id": "chocolate_machine",
-    "nameKey": "equipment.chocolate_machine",
-    "descriptionKey": "equipment.chocolate_machine.desc",
-    "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 15,
-      "minDay": 1,
-      "cost": 165
-    }
+    "unlockRequirements": { "minLevel": 2 }
   },
   {
     "id": "ice_machine",
     "nameKey": "equipment.ice_machine",
     "descriptionKey": "equipment.ice_machine.desc",
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 18,
-      "minDay": 2,
-      "cost": 240
-    }
+    "unlockRequirements": { "minLevel": 5 }
   },
   {
     "id": "pastry_case",
     "nameKey": "equipment.pastry_case",
     "descriptionKey": "equipment.pastry_case.desc",
     "unlockedByDefault": false,
-    "unlockRequirements": {
-      "equipment": ["espresso_machine"],
-      "minReputation": 16,
-      "minDay": 1,
-      "cost": 220
-    }
+    "unlockRequirements": { "minLevel": 6 }
+  },
+  {
+    "id": "turkish_stove",
+    "nameKey": "equipment.turkish_stove",
+    "descriptionKey": "equipment.turkish_stove.desc",
+    "unlockedByDefault": false,
+    "unlockRequirements": { "minLevel": 7 }
+  },
+  {
+    "id": "chocolate_machine",
+    "nameKey": "equipment.chocolate_machine",
+    "descriptionKey": "equipment.chocolate_machine.desc",
+    "unlockedByDefault": false,
+    "unlockRequirements": { "minLevel": 8 }
   }
 ]

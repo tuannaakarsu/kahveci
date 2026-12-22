@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import {
   INGREDIENTS_DATA,
+  LEVELS_DATA,
   t,
   type DaySummaryEventPayload,
   type ToastEventPayload,
@@ -346,7 +347,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.moneyText.setText(t("hud.money", { amount: state.money }));
     this.repText.setText(t("hud.reputation", { value: state.reputation }));
-    this.dayText.setText(t("hud.day", { day: state.day }));
+    this.dayText.setText(`${t("hud.day", { day: state.day })} • ${t("hud.level", { level: state.level })}`);
     this.timeText.setText(t("hud.time", { time: this.formatTime(state.dayTimeRemaining) }));
     this.roomCodeText.setText(t("hud.roomCode", { code: state.roomCode || "----" }));
 
@@ -402,8 +403,20 @@ export class HUDScene extends Phaser.Scene {
 
     // Gün sonu özeti doğrudan otoriter state.phase üzerinden yönetilir (broadcast/patch yarışını önler)
     if (state.phase === "summary" && this.summaryElements.length === 0) {
+      const nextLvl = LEVELS_DATA.find((l) => l.level === state.level + 1);
       this.showDaySummary({
         day: state.day,
+        level: state.level,
+        completedDays: state.completedDays,
+        leveledUp: state.lastDayLeveledUp,
+        newlyUnlockedKeys: Array.from(state.lastDayNewlyUnlocked),
+        nextLevelNumber: nextLvl ? nextLvl.level : null,
+        nextLevelMissingDays: nextLvl
+          ? Math.max(0, nextLvl.requiredCompletedDays - state.completedDays)
+          : 0,
+        nextLevelMissingRep: nextLvl
+          ? Math.max(0, nextLvl.minReputation - state.reputation)
+          : 0,
         revenue: state.dailyRevenue,
         tips: state.dailyTips,
         wages: state.dailyWages,
@@ -581,17 +594,19 @@ export class HUDScene extends Phaser.Scene {
       .setDepth(40)
       .setInteractive();
 
-    // Özet kartı
+    // Özet kartı (seviye ilerlemesi ve "Yeni Açıldı" bölümü için genişletilmiş)
+    const cardW = 480;
+    const cardH = summary.leveledUp ? 430 : 390;
     const card = this.add.graphics().setDepth(41);
     card.fillStyle(PALETTE.uiPanelBg, 1);
-    card.fillRoundedRect(cx - 210, cy - 165, 420, 330, 20);
-    card.lineStyle(4, PALETTE.woodDark, 1);
-    card.strokeRoundedRect(cx - 210, cy - 165, 420, 330, 20);
+    card.fillRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 20);
+    card.lineStyle(4, summary.leveledUp ? PALETTE.gold : PALETTE.woodDark, 1);
+    card.strokeRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 20);
 
     const title = this.add
-      .text(cx, cy - 122, t("summary.title", { day: summary.day }), {
+      .text(cx, cy - cardH / 2 + 34, t("summary.title", { day: summary.day }), {
         fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "24px",
+        fontSize: "22px",
         fontStyle: "bold",
         color: PALETTE.uiTextDark,
       })
@@ -601,6 +616,7 @@ export class HUDScene extends Phaser.Scene {
     const repSign =
       summary.reputationDelta >= 0 ? `+${summary.reputationDelta}` : `${summary.reputationDelta}`;
     const lines = [
+      t("summary.levelProgress", { level: summary.level, days: summary.completedDays }),
       t("summary.revenue", { amount: summary.revenue }),
       t("summary.tips", { amount: summary.tips }),
       ...(summary.wages > 0 ? [t("summary.wages", { amount: summary.wages })] : []),
@@ -613,20 +629,97 @@ export class HUDScene extends Phaser.Scene {
     ];
 
     const statsText = this.add
-      .text(cx, cy - 18, lines.join("\n"), {
+      .text(cx, cy - cardH / 2 + 144, lines.join("\n"), {
         fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "17px",
-        lineSpacing: 10,
+        fontSize: "15px",
+        lineSpacing: 6,
         align: "center",
         color: PALETTE.uiTextDark,
       })
       .setOrigin(0.5)
       .setDepth(42);
 
+    const extraElements: Phaser.GameObjects.GameObject[] = [];
+    const infoBoxY = cy + cardH / 2 - 116;
+
+    if (summary.leveledUp) {
+      const box = this.add.graphics().setDepth(42);
+      box.fillStyle(PALETTE.success, 0.16);
+      box.fillRoundedRect(cx - 210, infoBoxY - 40, 420, 74, 12);
+      box.lineStyle(2, PALETTE.success, 0.9);
+      box.strokeRoundedRect(cx - 210, infoBoxY - 40, 420, 74, 12);
+
+      const lvlTitle = this.add
+        .text(cx, infoBoxY - 22, t("summary.levelUpTitle", { level: summary.level }), {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "14px",
+          fontStyle: "bold",
+          color: "#1B6B46",
+        })
+        .setOrigin(0.5)
+        .setDepth(43);
+
+      const unlockedList = summary.newlyUnlockedKeys.map((k) => t(k)).join(" • ");
+      const lvlItems = this.add
+        .text(cx, infoBoxY + 8, unlockedList || "-", {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "12px",
+          fontStyle: "bold",
+          color: PALETTE.uiTextDark,
+          align: "center",
+          wordWrap: { width: 396 },
+        })
+        .setOrigin(0.5)
+        .setDepth(43);
+
+      extraElements.push(box, lvlTitle, lvlItems);
+    } else if (summary.nextLevelNumber !== null) {
+      const missingParts: string[] = [];
+      if (summary.nextLevelMissingDays > 0) {
+        missingParts.push(t("summary.missingDays", { count: summary.nextLevelMissingDays }));
+      }
+      if (summary.nextLevelMissingRep > 0) {
+        missingParts.push(t("summary.missingRep", { count: summary.nextLevelMissingRep }));
+      }
+      const needTxt = this.add
+        .text(
+          cx,
+          infoBoxY - 4,
+          t("summary.nextLevelNeed", {
+            next: summary.nextLevelNumber,
+            missing: missingParts.join(" ve ") || "-",
+          }),
+          {
+            fontFamily: "Segoe UI, system-ui, sans-serif",
+            fontSize: "13px",
+            fontStyle: "bold",
+            color: "#9A3412",
+            backgroundColor: "#FEF3C7",
+            padding: { x: 10, y: 6 },
+            align: "center",
+            wordWrap: { width: 410 },
+          },
+        )
+        .setOrigin(0.5)
+        .setDepth(43);
+      extraElements.push(needTxt);
+    } else {
+      const maxTxt = this.add
+        .text(cx, infoBoxY - 4, t("summary.maxLevel"), {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "14px",
+          fontStyle: "bold",
+          color: "#1B6B46",
+        })
+        .setOrigin(0.5)
+        .setDepth(43);
+      extraElements.push(maxTxt);
+    }
+
     const nextBtn = createRoundedButton(
       this,
       cx,
-      cy + 110,
+      cy + cardH / 2 - 42,
       260,
       48,
       t("summary.nextDay", { nextDay: summary.day + 1 }),
@@ -635,7 +728,7 @@ export class HUDScene extends Phaser.Scene {
       },
     ).setDepth(45);
 
-    this.summaryElements = [dim, card, title, statsText, nextBtn];
+    this.summaryElements = [dim, card, title, statsText, ...extraElements, nextBtn];
   }
 
   private toggleMainView(): void {

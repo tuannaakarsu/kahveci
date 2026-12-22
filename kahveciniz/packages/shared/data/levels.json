@@ -1,0 +1,107 @@
+[
+  {
+    "level": 1,
+    "requiredCompletedDays": 0,
+    "minReputation": 0,
+    "unlocks": {
+      "equipment": ["filter_brewer"],
+      "recipes": ["filter_coffee"],
+      "skills": [],
+      "pastrySources": [],
+      "porcelainTiers": [],
+      "staffProfiles": []
+    }
+  },
+  {
+    "level": 2,
+    "requiredCompletedDays": 1,
+    "minReputation": 12,
+    "unlocks": {
+      "equipment": ["espresso_machine"],
+      "recipes": ["americano", "cortado"],
+      "skills": [],
+      "pastrySources": [],
+      "porcelainTiers": [],
+      "staffProfiles": []
+    }
+  },
+  {
+    "level": 3,
+    "requiredCompletedDays": 2,
+    "minReputation": 15,
+    "unlocks": {
+      "equipment": [],
+      "recipes": ["cappuccino"],
+      "skills": [],
+      "pastrySources": [],
+      "porcelainTiers": ["basic_porcelain"],
+      "staffProfiles": ["dishwasher_helper", "cashier_intern"]
+    }
+  },
+  {
+    "level": 4,
+    "requiredCompletedDays": 3,
+    "minReputation": 18,
+    "unlocks": {
+      "equipment": [],
+      "recipes": ["latte", "flat_white"],
+      "skills": ["latte_art_kit"],
+      "pastrySources": [],
+      "porcelainTiers": [],
+      "staffProfiles": ["barista_junior"]
+    }
+  },
+  {
+    "level": 5,
+    "requiredCompletedDays": 4,
+    "minReputation": 22,
+    "unlocks": {
+      "equipment": ["ice_machine"],
+      "recipes": ["iced_latte"],
+      "skills": [],
+      "pastrySources": [],
+      "porcelainTiers": ["pastel_porcelain"],
+      "staffProfiles": ["cashier_pro"]
+    }
+  },
+  {
+    "level": 6,
+    "requiredCompletedDays": 5,
+    "minReputation": 26,
+    "unlocks": {
+      "equipment": ["pastry_case"],
+      "recipes": ["croissant", "brownie"],
+      "skills": [],
+      "pastrySources": ["shop_ready", "bakery_order"],
+      "porcelainTiers": [],
+      "staffProfiles": ["barista_master"]
+    }
+  },
+  {
+    "level": 7,
+    "requiredCompletedDays": 6,
+    "minReputation": 30,
+    "unlocks": {
+      "equipment": ["turkish_stove"],
+      "recipes": ["turkish_coffee", "cheesecake"],
+      "skills": ["turkish_foam_course"],
+      "pastrySources": ["kitchen_bake"],
+      "porcelainTiers": ["gold_rim_porcelain"],
+      "staffProfiles": []
+    }
+  },
+  {
+    "level": 8,
+    "requiredCompletedDays": 7,
+    "minReputation": 35,
+    "unlocks": {
+      "equipment": ["chocolate_machine"],
+      "recipes": ["hot_chocolate", "mocha", "tiramisu"],
+      "skills": [],
+      "pastrySources": [],
+      "porcelainTiers": [],
+      "staffProfiles": []
+    }
+  }
+]
+

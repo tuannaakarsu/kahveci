@@ -113,6 +113,10 @@ export class CafeState extends Schema {
   @type("number") money = 0;
   @type("number") reputation = 0;
   @type("number") day = 1;
+  @type("number") level = 1;
+  @type("number") completedDays = 0;
+  @type("boolean") lastDayLeveledUp = false;
+  @type(["string"]) lastDayNewlyUnlocked = new ArraySchema<string>();
   @type("number") dayTimeRemaining = 180;
   @type("number") dayDuration = 180;
   @type("string") phase: DayPhase = "open";

@@ -11,9 +11,10 @@ const { Server } = colyseus;
 const PORT = Number(process.env.PORT ?? 2567);
 
 const DEFAULT_DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
+const normalizeOrigin = (url: string): string => url.trim().replace(/\/+$/, "");
 const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "")
   .split(",")
-  .map((s) => s.trim())
+  .map(normalizeOrigin)
   .filter((s) => s.length > 0);
 const effectiveOrigins = allowedOrigins.length > 0 ? allowedOrigins : DEFAULT_DEV_ORIGINS;
 
@@ -32,7 +33,7 @@ app.use(
   cors({
     origin: (origin, callback) => {
       // Sunucu içi/aynı-origin veya izinli origin kontrolü
-      if (!origin || effectiveOrigins.includes(origin)) {
+      if (!origin || effectiveOrigins.includes(normalizeOrigin(origin))) {
         callback(null, true);
         return;
       }
@@ -43,7 +44,7 @@ app.use(
 app.use(express.json({ limit: "32kb" }));
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, game: "kahveciniz" });
+  res.json({ ok: true, status: "ok", game: "kahveciniz" });
 });
 
 app.get("/save-info", (_req, res) => {
