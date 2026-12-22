@@ -82,6 +82,12 @@ export class CafeRoom extends Room<CafeState> {
   private readonly staff = new StaffSystem();
   private readonly shopOpenSessions = new Set<string>();
   private readonly activeMinigameSessions = new Set<string>();
+  private lastSaveAtMs = 0;
+
+  public override maxClients = Math.max(
+    1,
+    Math.min(8, Number(process.env.MAX_CLIENTS_PER_ROOM ?? 4) || 4),
+  );
 
   public override onCreate(options?: { loadSave?: boolean }): void {
     const code = allocateRoomCode();
@@ -181,7 +187,12 @@ export class CafeRoom extends Room<CafeState> {
       if (!player || this.state.phase !== "open") {
         return;
       }
-      if (typeof payload?.x !== "number" || typeof payload?.y !== "number") {
+      if (
+        typeof payload?.x !== "number" ||
+        typeof payload?.y !== "number" ||
+        !Number.isFinite(payload.x) ||
+        !Number.isFinite(payload.y)
+      ) {
         return;
       }
       const { cols, rows, tileSize } = ECONOMY_DATA.cafeGrid;
@@ -455,7 +466,13 @@ export class CafeRoom extends Room<CafeState> {
     });
 
     this.onMessage<PlaceDecorPayload>(ClientMessage.PLACE_DECOR, (client, payload) => {
-      if (!payload?.decorId) {
+      if (
+        !payload?.decorId ||
+        typeof payload.tileX !== "number" ||
+        typeof payload.tileY !== "number" ||
+        !Number.isFinite(payload.tileX) ||
+        !Number.isFinite(payload.tileY)
+      ) {
         return;
       }
       const res = this.decor.placeDecor(this.state, payload.decorId, payload.tileX, payload.tileY);
@@ -470,7 +487,13 @@ export class CafeRoom extends Room<CafeState> {
     });
 
     this.onMessage<MoveDecorPayload>(ClientMessage.MOVE_DECOR, (client, payload) => {
-      if (!payload?.placedId) {
+      if (
+        !payload?.placedId ||
+        typeof payload.tileX !== "number" ||
+        typeof payload.tileY !== "number" ||
+        !Number.isFinite(payload.tileX) ||
+        !Number.isFinite(payload.tileY)
+      ) {
         return;
       }
       const res = this.decor.moveDecor(this.state, payload.placedId, payload.tileX, payload.tileY);
@@ -835,6 +858,11 @@ export class CafeRoom extends Room<CafeState> {
     });
 
     this.onMessage(ClientMessage.SAVE_GAME, (client) => {
+      const now = Date.now();
+      if (now - this.lastSaveAtMs < 3000) {
+        return;
+      }
+      this.lastSaveAtMs = now;
       const ok = saveSystem.saveState(this.state);
       if (ok) {
         this.broadcastToast("toast.gameSaved", "success", { day: this.state.day });
