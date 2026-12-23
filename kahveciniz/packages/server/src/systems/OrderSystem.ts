@@ -152,14 +152,17 @@ export class OrderSystem {
 
     inventory.consumeIngredients(state, recipe);
 
+    const nowMs = Date.now();
     if (targetOrder) {
       targetOrder.lockedBy = actorId;
+      targetOrder.lockedAtMs = nowMs;
     }
 
     station.status = "brewing";
     station.recipeId = recipe.id;
     station.orderId = targetOrder ? targetOrder.id : "";
     station.lockedBy = actorId;
+    station.lockedAtMs = nowMs;
     station.progress = 0;
     station.duration = Math.max(0.8, Number((recipe.brewTimeSec * brewSpeedMultiplier).toFixed(2)));
     station.brewQualityGrade = "standard";
@@ -174,6 +177,7 @@ export class OrderSystem {
     const order = state.orders.find((o) => o && o.id === orderId);
     if (order && (!actorId || order.lockedBy === actorId)) {
       order.lockedBy = "";
+      order.lockedAtMs = 0;
     }
   }
 
@@ -181,8 +185,42 @@ export class OrderSystem {
     for (const order of state.orders) {
       if (order && order.lockedBy === actorId) {
         order.lockedBy = "";
+        order.lockedAtMs = 0;
       }
     }
+    state.stations.forEach((st) => {
+      if (st.lockedBy === actorId && st.status !== "brewing") {
+        st.lockedBy = "";
+        st.lockedAtMs = 0;
+      }
+    });
+  }
+
+  /**
+   * N1f: Kopan veya uzun süre işlem yapmayan oyuncunun tuttuğu kilitleri zaman aşımıyla serbest bırakır.
+   */
+  public expireStaleLocks(state: CafeState, nowMs: number): void {
+    const timeoutMs = ECONOMY_DATA.multiplayer.lockTimeoutSec * 1000;
+    for (const order of state.orders) {
+      if (!order || !order.lockedBy) continue;
+      const owner = state.players.get(order.lockedBy);
+      const ownerMissingOrOffline = !owner || !owner.connected;
+      if (order.lockedAtMs > 0 && nowMs - order.lockedAtMs >= timeoutMs) {
+        order.lockedBy = "";
+        order.lockedAtMs = 0;
+      } else if (ownerMissingOrOffline && order.lockedAtMs > 0 && nowMs - order.lockedAtMs >= timeoutMs / 2) {
+        order.lockedBy = "";
+        order.lockedAtMs = 0;
+      }
+    }
+
+    state.stations.forEach((st) => {
+      if (!st.lockedBy || st.status === "brewing") return;
+      if (st.lockedAtMs > 0 && nowMs - st.lockedAtMs >= timeoutMs) {
+        st.lockedBy = "";
+        st.lockedAtMs = 0;
+      }
+    });
   }
 
   public tickStations(state: CafeState, dtSec: number): void {
@@ -221,6 +259,7 @@ export class OrderSystem {
     station.recipeId = "";
     station.orderId = "";
     station.lockedBy = "";
+    station.lockedAtMs = 0;
     station.progress = 0;
     station.duration = 0;
     station.brewQualityGrade = "standard";

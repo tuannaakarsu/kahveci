@@ -11,6 +11,10 @@ import dishwareJson from "../data/dishware.json" with { type: "json" };
 import minigamesJson from "../data/minigames.json" with { type: "json" };
 import pastriesJson from "../data/pastries.json" with { type: "json" };
 import levelsJson from "../data/levels.json" with { type: "json" };
+import viewLayoutJson from "../data/viewLayout.json" with { type: "json" };
+import tutorialJson from "../data/tutorial.json" with { type: "json" };
+import playerIdentityJson from "../data/playerIdentity.json" with { type: "json" };
+import profanityJson from "../data/profanity.json" with { type: "json" };
 import type {
   BubblesDataConfig,
   CustomersDataConfig,
@@ -27,9 +31,13 @@ import type {
   PastriesDataConfig,
   PastryItemConfig,
   PastrySupplySourceConfig,
+  PlayerIdentityDataConfig,
+  ProfanityDataConfig,
   RecipeConfig,
   StaffDataConfig,
   StaffProfileConfig,
+  TutorialDataConfig,
+  ViewLayoutConfig,
 } from "./types/data.js";
 
 export const ECONOMY_DATA: EconomyConfig = economyJson as EconomyConfig;
@@ -45,6 +53,11 @@ export const DISHWARE_DATA: DishwareDataConfig = dishwareJson as DishwareDataCon
 export const MINIGAMES_DATA: MinigamesDataConfig = minigamesJson as MinigamesDataConfig;
 export const PASTRIES_DATA: PastriesDataConfig = pastriesJson as PastriesDataConfig;
 export const LEVELS_DATA: LevelConfig[] = levelsJson as LevelConfig[];
+export const VIEW_LAYOUT_DATA: ViewLayoutConfig = viewLayoutJson as ViewLayoutConfig;
+export const TUTORIAL_DATA: TutorialDataConfig = tutorialJson as TutorialDataConfig;
+export const PLAYER_IDENTITY_DATA: PlayerIdentityDataConfig =
+  playerIdentityJson as PlayerIdentityDataConfig;
+export const PROFANITY_DATA: ProfanityDataConfig = profanityJson as ProfanityDataConfig;
 
 export const EQUIPMENT_BY_ID: Record<string, EquipmentConfig> = Object.fromEntries(
   EQUIPMENT_DATA.map((item) => [item.id, item]),

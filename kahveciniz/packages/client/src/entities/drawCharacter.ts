@@ -6,27 +6,29 @@ import { hexStringToNumber, PALETTE } from "../theme/palette.js";
  */
 export function drawPlayerCharacter(
   g: Phaser.GameObjects.Graphics,
-  shirtColorHex: string,
+  apronColorHex: string,
   holdingRecipeId: string,
 ): void {
   g.clear();
-  const shirtColor = hexStringToNumber(shirtColorHex, 0x2a9d8f);
+  const apronColor = hexStringToNumber(apronColorHex, 0x2a9d8f);
 
   // Zemin gölgesi
   g.fillStyle(PALETTE.shadow, 0.22);
   g.fillEllipse(0, 18, 32, 12);
 
-  // Gövde
-  g.fillStyle(shirtColor, 1);
+  // Nötr krem gömlek gövdesi
+  g.fillStyle(PALETTE.apron, 1);
   g.fillRoundedRect(-14, -4, 28, 22, 10);
   g.lineStyle(2, PALETTE.outline, 0.95);
   g.strokeRoundedRect(-14, -4, 28, 22, 10);
 
-  // Barista önlüğü
-  g.fillStyle(PALETTE.apron, 1);
-  g.fillRoundedRect(-9, 2, 18, 15, 5);
-  g.lineStyle(1.5, PALETTE.outline, 0.7);
-  g.strokeRoundedRect(-9, 2, 18, 15, 5);
+  // N1e: Oyuncunun seçtiği renkte barista önlüğü (askılarıyla birlikte)
+  g.fillStyle(apronColor, 1);
+  g.fillRoundedRect(-10, 0, 20, 17, 5);
+  g.fillRect(-7, -3, 3, 5);
+  g.fillRect(4, -3, 3, 5);
+  g.lineStyle(1.6, PALETTE.outline, 0.85);
+  g.strokeRoundedRect(-10, 0, 20, 17, 5);
 
   // Kafa
   g.fillStyle(PALETTE.skin, 1);

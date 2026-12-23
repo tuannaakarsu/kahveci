@@ -31,6 +31,18 @@
     "patienceDropRatio": 0.25,
     "reputationDelta": -1
   },
+  "multiplayer": {
+    "reconnectTimeoutSec": 90,
+    "lockTimeoutSec": 20
+  },
+  "softFail": {
+    "debtLimit": -200,
+    "lowReputationThreshold": 6,
+    "lowRepSpawnPenaltyMultiplier": 1.55,
+    "hardTimesMoneyThreshold": -40,
+    "hardTimesRepThreshold": 5,
+    "recoveryGrantMoney": 80
+  },
   "cafeGrid": {
     "cols": 12,
     "rows": 8,

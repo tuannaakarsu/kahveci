@@ -25,8 +25,6 @@ export type ArtId =
   | "pastry_case"
   | "register"
   | "trash_bin"
-  | "kitchen_door"
-  | "restroom_door"
   | "customer"
   | "player";
 
@@ -204,28 +202,6 @@ export const ART_MANIFEST: Record<ArtId, ArtAssetMetrics> = {
     anchorY: 0.5,
     hitWidth: 56,
     hitHeight: 64,
-    hitOffsetX: 0,
-    hitOffsetY: 0,
-  },
-  kitchen_door: {
-    textureKey: "sprite_kitchen_door",
-    width: 78,
-    height: 164,
-    anchorX: 0.5,
-    anchorY: 0.5,
-    hitWidth: 78,
-    hitHeight: 164,
-    hitOffsetX: 0,
-    hitOffsetY: 0,
-  },
-  restroom_door: {
-    textureKey: "sprite_restroom_door",
-    width: 78,
-    height: 164,
-    anchorX: 0.5,
-    anchorY: 0.5,
-    hitWidth: 78,
-    hitHeight: 164,
     hitOffsetX: 0,
     hitOffsetY: 0,
   },

@@ -2,7 +2,6 @@ import {
   DECOR_BY_ID,
   ECONOMY_DATA,
   EXPANSIONS_BY_ID,
-  EXPANSIONS_DATA,
 } from "@kahveciniz/shared";
 import {
   PlacedDecorState,
@@ -163,14 +162,9 @@ export class DecorSystem {
       return false;
     }
 
-    // Kilitli oda alanları üzerine yerleştirilemez
-    for (const exp of EXPANSIONS_DATA) {
-      if (exp.kind === "room" && exp.area && !state.unlockedExpansions.includes(exp.id)) {
-        const a = exp.area;
-        if (tileX >= a.x && tileX < a.x + a.w && tileY >= a.y && tileY < a.y + a.h) {
-          return false;
-        }
-      }
+    // Sağ üst köşe Çırak Mutfağı (bulaşık alanı) üzerine dekor yerleştirilemez
+    if (tileX >= 10 && tileY < 3) {
+      return false;
     }
 
     // Masaların üzerine yerleştirilemez

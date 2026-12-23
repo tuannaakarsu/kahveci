@@ -34,16 +34,20 @@ const EQUIPMENT_SLOTS: Record<string, { tileX: number; tileY: number }> = {
  */
 export class SaveSystem {
   private readonly saveDir: string;
-  private readonly saveFilePath: string;
 
   constructor(baseDir = process.cwd()) {
     const envDir = process.env.SAVE_DIR?.trim();
     this.saveDir = envDir ? path.resolve(envDir) : path.resolve(baseDir, "saves");
-    this.saveFilePath = path.join(this.saveDir, "default_cafe.json");
   }
 
-  public getSaveSummary(): SaveSummaryInfo {
-    const save = this.loadSave();
+  private resolveSlotPath(slotId?: string): string {
+    const cleaned = (slotId ?? "default").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+    const safeId = cleaned.length > 0 ? cleaned : "default";
+    return path.join(this.saveDir, `cafe_${safeId}.json`);
+  }
+
+  public getSaveSummary(slotId?: string): SaveSummaryInfo {
+    const save = this.loadSave(slotId);
     if (!save) {
       return { exists: false };
     }
@@ -56,83 +60,138 @@ export class SaveSystem {
     };
   }
 
-  public saveState(state: CafeState): boolean {
+  public buildSnapshot(state: CafeState): CafeSaveData {
+    const inventory: Record<string, number> = {};
+    state.inventory.forEach((val, key) => {
+      inventory[key] = val;
+    });
+
+    const ownedDecorInventory: Record<string, number> = {};
+    state.ownedDecorInventory.forEach((val, key) => {
+      ownedDecorInventory[key] = val;
+    });
+
+    const placedDecor: CafeSaveData["placedDecor"] = [];
+    state.placedDecor.forEach((item) => {
+      placedDecor.push({
+        decorId: item.decorId,
+        tileX: item.tileX,
+        tileY: item.tileY,
+      });
+    });
+
+    const staffProfileIds: string[] = [];
+    state.staff.forEach((npc) => {
+      staffProfileIds.push(npc.profileId);
+    });
+
+    return {
+      version: SAVE_VERSION,
+      savedAt: new Date().toISOString(),
+      money: state.money,
+      reputation: state.reputation,
+      day: state.day,
+      level: state.level,
+      completedDays: state.completedDays,
+      unlockedEquipment: Array.from(state.unlockedEquipment).filter(
+        (x): x is string => typeof x === "string",
+      ),
+      unlockedRecipes: Array.from(state.unlockedRecipes).filter(
+        (x): x is string => typeof x === "string",
+      ),
+      inventory,
+      placedDecor,
+      ownedDecorInventory,
+      unlockedExpansions: Array.from(state.unlockedExpansions).filter(
+        (x): x is string => typeof x === "string",
+      ),
+      staffProfileIds,
+      porcelainTier: state.porcelainTier,
+      unlockedSkills: Array.from(state.unlockedSkills).filter(
+        (x): x is string => typeof x === "string",
+      ),
+      unlockedPastrySources: Array.from(state.unlockedPastrySources).filter(
+        (x): x is string => typeof x === "string",
+      ),
+    };
+  }
+
+  public saveState(state: CafeState, slotId?: string): CafeSaveData | null {
     try {
       fs.mkdirSync(this.saveDir, { recursive: true });
-
-      const inventory: Record<string, number> = {};
-      state.inventory.forEach((val, key) => {
-        inventory[key] = val;
-      });
-
-      const ownedDecorInventory: Record<string, number> = {};
-      state.ownedDecorInventory.forEach((val, key) => {
-        ownedDecorInventory[key] = val;
-      });
-
-      const placedDecor: CafeSaveData["placedDecor"] = [];
-      state.placedDecor.forEach((item) => {
-        placedDecor.push({
-          decorId: item.decorId,
-          tileX: item.tileX,
-          tileY: item.tileY,
-        });
-      });
-
-      const staffProfileIds: string[] = [];
-      state.staff.forEach((npc) => {
-        staffProfileIds.push(npc.profileId);
-      });
-
-      const payload: CafeSaveData = {
-        version: SAVE_VERSION,
-        savedAt: new Date().toISOString(),
-        money: state.money,
-        reputation: state.reputation,
-        day: state.day,
-        level: state.level,
-        completedDays: state.completedDays,
-        unlockedEquipment: Array.from(state.unlockedEquipment).filter(
-          (x): x is string => typeof x === "string",
-        ),
-        unlockedRecipes: Array.from(state.unlockedRecipes).filter(
-          (x): x is string => typeof x === "string",
-        ),
-        inventory,
-        placedDecor,
-        ownedDecorInventory,
-        unlockedExpansions: Array.from(state.unlockedExpansions).filter(
-          (x): x is string => typeof x === "string",
-        ),
-        staffProfileIds,
-        porcelainTier: state.porcelainTier,
-        unlockedSkills: Array.from(state.unlockedSkills).filter(
-          (x): x is string => typeof x === "string",
-        ),
-        unlockedPastrySources: Array.from(state.unlockedPastrySources).filter(
-          (x): x is string => typeof x === "string",
-        ),
-      };
-
-      fs.writeFileSync(this.saveFilePath, JSON.stringify(payload, null, 2), "utf8");
-      return true;
+      const payload = this.buildSnapshot(state);
+      fs.writeFileSync(this.resolveSlotPath(slotId), JSON.stringify(payload, null, 2), "utf8");
+      return payload;
     } catch (err) {
       console.error("[SaveSystem] Kayıt hatası:", err);
-      return false;
+      return null;
     }
   }
 
-  public loadSave(): CafeSaveData | null {
+  public validateClientSave(raw: unknown): CafeSaveData | null {
+    if (!raw || typeof raw !== "object") return null;
+    const parsed = raw as Partial<CafeSaveData>;
+    if (
+      typeof parsed.day !== "number" ||
+      !Number.isFinite(parsed.day) ||
+      typeof parsed.money !== "number" ||
+      !Number.isFinite(parsed.money) ||
+      typeof parsed.reputation !== "number" ||
+      !Number.isFinite(parsed.reputation)
+    ) {
+      return null;
+    }
+    return {
+      version: SAVE_VERSION,
+      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : new Date().toISOString(),
+      money: Math.max(ECONOMY_DATA.softFail.debtLimit, Math.min(999999, Math.round(parsed.money))),
+      reputation: Math.max(
+        ECONOMY_DATA.reputation.minReputation,
+        Math.min(ECONOMY_DATA.reputation.maxReputation, Math.round(parsed.reputation)),
+      ),
+      day: Math.max(1, Math.min(999, Math.round(parsed.day))),
+      level: typeof parsed.level === "number" ? Math.max(1, Math.min(20, Math.round(parsed.level))) : 1,
+      completedDays:
+        typeof parsed.completedDays === "number"
+          ? Math.max(0, Math.min(999, Math.round(parsed.completedDays)))
+          : Math.max(0, Math.round(parsed.day) - 1),
+      unlockedEquipment: Array.isArray(parsed.unlockedEquipment)
+        ? parsed.unlockedEquipment.filter((x): x is string => typeof x === "string")
+        : ["filter_brewer"],
+      unlockedRecipes: Array.isArray(parsed.unlockedRecipes)
+        ? parsed.unlockedRecipes.filter((x): x is string => typeof x === "string")
+        : ["filter_coffee"],
+      inventory: parsed.inventory && typeof parsed.inventory === "object" ? parsed.inventory : {},
+      placedDecor: Array.isArray(parsed.placedDecor) ? parsed.placedDecor : [],
+      ownedDecorInventory:
+        parsed.ownedDecorInventory && typeof parsed.ownedDecorInventory === "object"
+          ? parsed.ownedDecorInventory
+          : {},
+      unlockedExpansions: Array.isArray(parsed.unlockedExpansions)
+        ? parsed.unlockedExpansions.filter((x): x is string => typeof x === "string")
+        : [],
+      staffProfileIds: Array.isArray(parsed.staffProfileIds)
+        ? parsed.staffProfileIds.filter((x): x is string => typeof x === "string")
+        : [],
+      porcelainTier: typeof parsed.porcelainTier === "string" ? parsed.porcelainTier : "",
+      unlockedSkills: Array.isArray(parsed.unlockedSkills)
+        ? parsed.unlockedSkills.filter((x): x is string => typeof x === "string")
+        : [],
+      unlockedPastrySources: Array.isArray(parsed.unlockedPastrySources)
+        ? parsed.unlockedPastrySources.filter((x): x is string => typeof x === "string")
+        : [],
+    };
+  }
+
+  public loadSave(slotId?: string): CafeSaveData | null {
     try {
-      if (!fs.existsSync(this.saveFilePath)) {
+      const filePath = this.resolveSlotPath(slotId);
+      if (!fs.existsSync(filePath)) {
         return null;
       }
-      const raw = fs.readFileSync(this.saveFilePath, "utf8");
-      const parsed = JSON.parse(raw) as Partial<CafeSaveData>;
-      if (typeof parsed.day !== "number" || typeof parsed.money !== "number") {
-        return null;
-      }
-      return parsed as CafeSaveData;
+      const raw = fs.readFileSync(filePath, "utf8");
+      const parsed = JSON.parse(raw) as unknown;
+      return this.validateClientSave(parsed);
     } catch {
       return null;
     }
@@ -181,12 +240,15 @@ export class SaveSystem {
       state.inventory.set(item.id, typeof savedQty === "number" ? savedQty : item.startingStock);
     }
 
-    // Genişletmeler ve masalar
+    // Genişletmeler ve masalar (R2: eski restroom/kitchen kayıtlarını yoksay)
     state.unlockedExpansions.clear();
     for (const expId of save.unlockedExpansions ?? []) {
-      state.unlockedExpansions.push(expId);
       const exp = EXPANSIONS_BY_ID[expId];
-      if (exp?.kind === "table" && exp.table && !state.tables.has(exp.table.id)) {
+      if (!exp) {
+        continue;
+      }
+      state.unlockedExpansions.push(expId);
+      if (exp.kind === "table" && exp.table && !state.tables.has(exp.table.id)) {
         const table = new TableState();
         table.id = exp.table.id;
         table.tileX = exp.table.tileX;

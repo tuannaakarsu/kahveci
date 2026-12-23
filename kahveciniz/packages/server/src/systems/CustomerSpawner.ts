@@ -1,6 +1,7 @@
 import {
   CUSTOMERS_DATA,
   ECONOMY_DATA,
+  TUTORIAL_DATA,
   tileToWorld,
   type CustomerTypeConfig,
 } from "@kahveciniz/shared";
@@ -16,7 +17,8 @@ export class CustomerSpawner {
   private groupSeq = 0;
 
   constructor() {
-    this.timerSec = CUSTOMERS_DATA.spawner.firstSpawnDelaySec;
+    // N1a: Gün 1 eğitiminde ilk müşteri hemen gelsin
+    this.timerSec = TUTORIAL_DATA.firstCustomerDelayOnDay1Sec;
   }
 
   public resetForNewDay(): void {
@@ -50,7 +52,12 @@ export class CustomerSpawner {
 
     const effMin = Math.max(scaling.minEffectiveIntervalSec, minSpawnIntervalSec - intervalReduction);
     const effMax = Math.max(effMin + 2, maxSpawnIntervalSec - intervalReduction);
-    this.timerSec = effMin + Math.random() * (effMax - effMin);
+    // N1g: İtibar çok düşerse müşteri yoğunluğu azalır (geliş aralığı uzar)
+    const lowRepMult =
+      state.reputation < ECONOMY_DATA.softFail.lowReputationThreshold
+        ? ECONOMY_DATA.softFail.lowRepSpawnPenaltyMultiplier
+        : 1;
+    this.timerSec = (effMin + Math.random() * (effMax - effMin)) * lowRepMult;
 
     const effMaxActive = Math.min(
       scaling.maxEffectiveActiveCustomers,
@@ -123,9 +130,15 @@ export class CustomerSpawner {
       customer.hairColor = customerType.hairColor;
       customer.accessory = customerType.accessory;
       customer.groupId = groupId;
-      customer.wantedServingPreference = customerType.defaultServingPreference;
-      customer.expressedPreference = Math.random() < customerType.expressPreferenceChance;
-      customer.servingPreference = customerType.defaultServingPreference;
+      // R1/R2: Porselen fincan henüz açılmadıysa (L1-L2, maxPorcelain === 0) müşteriler fincan istemez
+      const porcelainUnlocked = state.maxPorcelain > 0;
+      customer.wantedServingPreference = porcelainUnlocked
+        ? customerType.defaultServingPreference
+        : "cup";
+      customer.expressedPreference = porcelainUnlocked
+        ? Math.random() < customerType.expressPreferenceChance
+        : false;
+      customer.servingPreference = customer.wantedServingPreference;
 
       state.customers.set(customer.id, customer);
     }

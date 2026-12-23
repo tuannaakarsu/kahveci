@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import {
+  ECONOMY_DATA,
   INGREDIENTS_DATA,
   LEVELS_DATA,
   t,
@@ -10,9 +11,12 @@ import {
   networkClient,
   type ConnectionStatusEvent,
 } from "../network/NetworkClient.js";
+import { settingsStore } from "../systems/SettingsStore.js";
 import { soundSystem } from "../systems/SoundSystem.js";
+import { tutorialManager, type TutorialPrompt } from "../systems/TutorialManager.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
-import { isAssistModeEnabled, setAssistModeEnabled } from "../ui/BrewSelectModal.js";
+import { getViewportMetrics } from "../theme/viewport.js";
+import { SettingsModal } from "../ui/SettingsModal.js";
 import { ShopModal } from "../ui/ShopModal.js";
 import { createRoundedButton } from "../ui/uiPrimitives.js";
 
@@ -35,6 +39,15 @@ export class HUDScene extends Phaser.Scene {
   private backOrderStripBg!: Phaser.GameObjects.Graphics;
   private backOrderStripText!: Phaser.GameObjects.Text;
   private shopModal!: ShopModal;
+  private settingsModal!: SettingsModal;
+  private pauseBtnContainer!: Phaser.GameObjects.Container;
+  private pauseBtnLabel!: Phaser.GameObjects.Text;
+  private speedBtnContainer!: Phaser.GameObjects.Container;
+  private speedBtnBg!: Phaser.GameObjects.Graphics;
+  private speedBtnLabel!: Phaser.GameObjects.Text;
+  private hardTimesBtn!: Phaser.GameObjects.Container;
+  private lastRenderedSpeed = 1;
+  private unsubSettings: (() => void) | null = null;
 
   private toastContainer!: Phaser.GameObjects.Container;
   private toastBg!: Phaser.GameObjects.Graphics;
@@ -43,6 +56,8 @@ export class HUDScene extends Phaser.Scene {
 
   private summaryElements: Phaser.GameObjects.GameObject[] = [];
   private connectionElements: Phaser.GameObjects.GameObject[] = [];
+  private tutorialElements: Phaser.GameObjects.GameObject[] = [];
+  private lastTutorialKey = "";
   private unsubToast: (() => void) | null = null;
   private unsubConnection: (() => void) | null = null;
 
@@ -53,9 +68,25 @@ export class HUDScene extends Phaser.Scene {
   public create(): void {
     this.scene.bringToTop();
     const w = LAYOUT_METRICS.gameWidth;
+    const vm = getViewportMetrics(this);
+    this.cameras.main.scrollX = -vm.sideBleed;
     const insetX = LAYOUT_METRICS.safeInsetX;
-    const insetY = LAYOUT_METRICS.safeInsetY;
+    const insetY = Math.max(LAYOUT_METRICS.safeInsetY, vm.insets.top + 4);
     const barY = insetY + 27;
+
+    const onResize = (): void => {
+      const m = getViewportMetrics(this);
+      this.cameras.main.scrollX = -m.sideBleed;
+      if (this.hintText) {
+        this.hintText.setY(
+          LAYOUT_METRICS.gameHeight - Math.max(LAYOUT_METRICS.safeInsetY, m.insets.bottom + 6) - 4,
+        );
+      }
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
+    });
 
     // Üst HUD çubuğu (çentik/güvenli alan boşluklu)
     const bar = this.add.graphics();
@@ -225,34 +256,76 @@ export class HUDScene extends Phaser.Scene {
       }
     });
 
-    // G4: Yardımcı Mod (Açık/Kapalı) anahtarı (44px dokunmatik alan)
-    const assistBtn = this.add.container(insetX + 408, insetY + 68).setDepth(22);
-    const assistBg = this.add.graphics();
-    const drawAssistBg = (enabled: boolean): void => {
-      assistBg.clear();
-      assistBg.fillStyle(enabled ? PALETTE.uiButtonPrimary : PALETTE.registerBody, 0.95);
-      assistBg.fillRoundedRect(-58, -13, 116, 26, 8);
-      assistBg.lineStyle(1.5, PALETTE.outline, 0.85);
-      assistBg.strokeRoundedRect(-58, -13, 116, 26, 8);
-    };
-    let assistEnabled = isAssistModeEnabled();
-    drawAssistBg(assistEnabled);
-    const assistTxt = this.add
-      .text(0, 0, assistEnabled ? t("hud.assistOn") : t("hud.assistOff"), {
+    // N1b: Ayarlar butonu (44px dokunmatik alan)
+    const settingsBtn = this.add.container(insetX + 392, insetY + 68).setDepth(22);
+    const settingsBg = this.add.graphics();
+    settingsBg.fillStyle(PALETTE.registerBody, 0.95);
+    settingsBg.fillRoundedRect(-44, -13, 88, 26, 8);
+    settingsBg.lineStyle(1.5, PALETTE.outline, 0.85);
+    settingsBg.strokeRoundedRect(-44, -13, 88, 26, 8);
+    const settingsTxt = this.add
+      .text(0, 0, t("hud.settingsBtn"), {
         fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "10px",
+        fontSize: "11px",
         fontStyle: "bold",
         color: PALETTE.uiTextLight,
       })
       .setOrigin(0.5);
-    assistBtn.add([assistBg, assistTxt]);
-    assistBtn.setSize(116, 44).setInteractive({ useHandCursor: true });
-    assistBtn.on("pointerdown", () => {
+    settingsBtn.add([settingsBg, settingsTxt]);
+    settingsBtn.setSize(88, 44).setInteractive({ useHandCursor: true });
+    settingsBtn.on("pointerdown", () => {
       soundSystem.playClick();
-      assistEnabled = !assistEnabled;
-      setAssistModeEnabled(assistEnabled);
-      drawAssistBg(assistEnabled);
-      assistTxt.setText(assistEnabled ? t("hud.assistOn") : t("hud.assistOff"));
+      if (this.settingsModal.isOpen()) {
+        this.settingsModal.close();
+      } else {
+        if (this.shopModal.isOpen()) this.shopModal.close();
+        this.settingsModal.open();
+      }
+    });
+
+    // N1b: Tek oyunculu Duraklat/Devam butonu (çok oyunculuda gizlenir)
+    this.pauseBtnContainer = this.add.container(insetX + 462, insetY + 68).setDepth(22);
+    const pauseBg = this.add.graphics();
+    pauseBg.fillStyle(PALETTE.warning, 0.95);
+    pauseBg.fillRoundedRect(-18, -13, 36, 26, 8);
+    pauseBg.lineStyle(1.5, PALETTE.outline, 0.85);
+    pauseBg.strokeRoundedRect(-18, -13, 36, 26, 8);
+    this.pauseBtnLabel = this.add
+      .text(0, 0, t("hud.pauseBtn"), {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "12px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextLight,
+      })
+      .setOrigin(0.5);
+    this.pauseBtnContainer.add([pauseBg, this.pauseBtnLabel]);
+    this.pauseBtnContainer.setSize(44, 44).setInteractive({ useHandCursor: true });
+    this.pauseBtnContainer.on("pointerdown", () => {
+      const st = networkClient.getState();
+      if (!st || st.players.size > 1 || st.phase !== "open") return;
+      soundSystem.playClick();
+      networkClient.sendSetPaused(!st.paused);
+    });
+
+    // N1d: Tek oyunculu 1x / 2x Hız düğmesi (çok oyunculuda gizlenir)
+    this.speedBtnContainer = this.add.container(insetX + 510, insetY + 68).setDepth(22);
+    this.speedBtnBg = this.add.graphics();
+    this.drawSpeedBtnBg(1);
+    this.speedBtnLabel = this.add
+      .text(0, 0, "1x", {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "12px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextLight,
+      })
+      .setOrigin(0.5);
+    this.speedBtnContainer.add([this.speedBtnBg, this.speedBtnLabel]);
+    this.speedBtnContainer.setSize(48, 44).setInteractive({ useHandCursor: true });
+    this.speedBtnContainer.on("pointerdown", () => {
+      const st = networkClient.getState();
+      if (!st || st.players.size > 1 || st.phase !== "open") return;
+      soundSystem.playClick();
+      networkClient.sendSetGameSpeed(st.gameSpeed === 2 ? 1 : 2);
     });
 
     this.pausedBadge = this.add
@@ -281,6 +354,24 @@ export class HUDScene extends Phaser.Scene {
       .setDepth(25)
       .setVisible(false);
 
+    // N1g: Zor Günler toparlanma desteği butonu (günde 1 kez, başlangıç değerlerinde görünmez)
+    this.hardTimesBtn = createRoundedButton(
+      this,
+      w - insetX - 108,
+      insetY + 98,
+      204,
+      36,
+      t("hud.hardTimesBtn", { amount: ECONOMY_DATA.softFail.recoveryGrantMoney }),
+      () => {
+        soundSystem.playClick();
+        networkClient.sendClaimRecoveryGrant();
+      },
+      PALETTE.danger,
+      0xc8553d,
+    )
+      .setDepth(25)
+      .setVisible(false);
+
     // Arka Görünüm HUD Sipariş & Sabır Uyarı Şeridi (dokununca ön tarafa döner)
     this.backOrderStrip = this.add
       .container(w / 2, insetY + 98)
@@ -303,6 +394,17 @@ export class HUDScene extends Phaser.Scene {
     });
 
     this.shopModal = new ShopModal(this);
+    this.settingsModal = new SettingsModal(this);
+
+    const applyFontScale = (scale: "normal" | "large"): void => {
+      const large = scale === "large";
+      if (this.hintText) this.hintText.setFontSize(large ? "14px" : "12px");
+      if (this.toastText) this.toastText.setFontSize(large ? "16px" : "14px");
+    };
+    this.unsubSettings = settingsStore.onChange((s) => {
+      soundTxt.setText(s.sfxEnabled ? t("hud.soundOn") : t("hud.soundOff"));
+      applyFontScale(s.fontScale);
+    });
 
     // Alt kontrol ipucu barı (güvenli alt boşluklu)
     this.hintText = this.add
@@ -334,8 +436,11 @@ export class HUDScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubToast?.();
       this.unsubConnection?.();
+      this.unsubSettings?.();
       this.clearConnectionBanner();
+      this.clearTutorialBanner();
       this.shopModal.close();
+      this.settingsModal.close();
     });
   }
 
@@ -346,20 +451,23 @@ export class HUDScene extends Phaser.Scene {
     }
 
     this.moneyText.setText(t("hud.money", { amount: state.money }));
+    this.moneyText.setColor(state.money < 0 ? "#B91C1C" : PALETTE.uiTextDark);
     this.repText.setText(t("hud.reputation", { value: state.reputation }));
+
+    const sf = ECONOMY_DATA.softFail;
+    const inHardTimes =
+      state.phase === "open" &&
+      !state.recoveryClaimedToday &&
+      (state.money <= sf.hardTimesMoneyThreshold || state.reputation <= sf.hardTimesRepThreshold);
+    this.hardTimesBtn.setVisible(inHardTimes);
     this.dayText.setText(`${t("hud.day", { day: state.day })} • ${t("hud.level", { level: state.level })}`);
     this.timeText.setText(t("hud.time", { time: this.formatTime(state.dayTimeRemaining) }));
     this.roomCodeText.setText(t("hud.roomCode", { code: state.roomCode || "----" }));
 
     const me = state.players.get(networkClient.getSessionId());
     if (me) {
-      this.roleLabelText.setText(
-        me.role === "cashier"
-          ? t("hud.roleCashier")
-          : me.role === "barista"
-            ? t("hud.roleBarista")
-            : t("hud.roleDishwasher"),
-      );
+      const roleStr = t(`role.${me.role}`);
+      this.roleLabelText.setText(`${me.symbol} ${me.name.slice(0, 7)} • ${roleStr}`);
     }
     if (me && me.holdingRecipeId !== "") {
       this.holdingText.setText(
@@ -370,7 +478,20 @@ export class HUDScene extends Phaser.Scene {
     }
 
     this.pausedBadge.setVisible(state.paused);
+    const isSinglePlayer = state.players.size <= 1;
+    this.pauseBtnContainer.setVisible(isSinglePlayer && state.phase === "open");
+    this.pauseBtnLabel.setText(state.paused ? t("hud.resumeBtn") : t("hud.pauseBtn"));
+    this.speedBtnContainer.setVisible(isSinglePlayer && state.phase === "open");
+    const curSpeed = state.gameSpeed === 2 ? 2 : 1;
+    if (curSpeed !== this.lastRenderedSpeed) {
+      this.lastRenderedSpeed = curSpeed;
+      this.drawSpeedBtnBg(curSpeed);
+      this.speedBtnLabel.setText(`${curSpeed}x`);
+    }
     this.shopModal.update(state);
+    if (state.phase !== "open" && this.settingsModal.isOpen()) {
+      this.settingsModal.close();
+    }
 
     // Tükenen temel stok uyarısı (yalnızca açık tariflerde kullanılan malzemeler için)
     const unlockedRecs = Array.from(state.unlockedRecipes);
@@ -507,6 +628,137 @@ export class HUDScene extends Phaser.Scene {
         this.toastContainer.setVisible(false);
       }
     }
+
+    // N1a: Adım adım eğitim / yeni ekipman tanıtım balonu (mağaza, ayarlar ve gün sonu özeti kapalıyken)
+    if (
+      this.shopModal.isOpen() ||
+      this.settingsModal.isOpen() ||
+      this.summaryElements.length > 0 ||
+      !isCounterActive
+    ) {
+      if (this.lastTutorialKey !== "") {
+        this.clearTutorialBanner();
+      }
+    } else {
+      const prompt = tutorialManager.evaluate(
+        state,
+        networkClient.getSessionId(),
+        isBackFacing,
+      );
+      const nextKey = prompt ? prompt.key : "";
+      if (nextKey !== this.lastTutorialKey) {
+        if (prompt) {
+          this.renderTutorialBanner(prompt);
+        } else {
+          this.clearTutorialBanner();
+        }
+      }
+    }
+  }
+
+  private clearTutorialBanner(): void {
+    for (const el of this.tutorialElements) {
+      el.destroy();
+    }
+    this.tutorialElements = [];
+    this.lastTutorialKey = "";
+  }
+
+  private renderTutorialBanner(prompt: TutorialPrompt): void {
+    this.clearTutorialBanner();
+    this.lastTutorialKey = prompt.key;
+
+    const cx = LAYOUT_METRICS.gameWidth / 2;
+    const cy = 148;
+    const cardW = 540;
+    const cardH = 74;
+
+    const bg = this.add.graphics().setDepth(28);
+    bg.fillStyle(PALETTE.uiPanelBg, 0.97);
+    bg.fillRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 14);
+    bg.lineStyle(3, prompt.kind === "equipment_intro" ? PALETTE.success : PALETTE.gold, 1);
+    bg.strokeRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 14);
+
+    const badge = this.add
+      .text(cx - cardW / 2 + 14, cy - 18, prompt.badge, {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "10px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextLight,
+        backgroundColor: prompt.kind === "equipment_intro" ? "#2A9D8F" : "#C99363",
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(29);
+
+    const titleTxt = this.add
+      .text(cx - cardW / 2 + 94, cy - 18, prompt.title, {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "13px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextDark,
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(29);
+
+    const bodyMaxW = prompt.showAckButton ? 330 : 410;
+    const bodyTxt = this.add
+      .text(cx - cardW / 2 + 14, cy + 12, prompt.body, {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "11px",
+        color: PALETTE.uiTextMuted,
+        wordWrap: { width: bodyMaxW },
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(29);
+
+    this.tutorialElements.push(bg, badge, titleTxt, bodyTxt);
+
+    if (prompt.showAckButton) {
+      const ackBtn = createRoundedButton(
+        this,
+        cx + cardW / 2 - (prompt.showSkipButton ? 128 : 64),
+        cy,
+        96,
+        44,
+        prompt.ackLabel,
+        () => {
+          soundSystem.playClick();
+          tutorialManager.acknowledgeCurrent();
+          this.clearTutorialBanner();
+        },
+        PALETTE.success,
+        0x40916c,
+      ).setDepth(30);
+      this.tutorialElements.push(ackBtn);
+    }
+
+    if (prompt.showSkipButton) {
+      const skipBtn = createRoundedButton(
+        this,
+        cx + cardW / 2 - 42,
+        cy,
+        64,
+        44,
+        t("tutorial.skip"),
+        () => {
+          soundSystem.playClick();
+          tutorialManager.skipTutorial();
+          this.clearTutorialBanner();
+        },
+        PALETTE.woodDark,
+        0x7d5330,
+      ).setDepth(30);
+      this.tutorialElements.push(skipBtn);
+    }
+  }
+
+  private drawSpeedBtnBg(speed: 1 | 2): void {
+    this.speedBtnBg.clear();
+    this.speedBtnBg.fillStyle(speed === 2 ? PALETTE.success : PALETTE.registerBody, 0.95);
+    this.speedBtnBg.fillRoundedRect(-22, -13, 44, 26, 8);
+    this.speedBtnBg.lineStyle(1.5, speed === 2 ? PALETTE.gold : PALETTE.outline, 0.9);
+    this.speedBtnBg.strokeRoundedRect(-22, -13, 44, 26, 8);
   }
 
   private createStatBadge(
@@ -534,8 +786,10 @@ export class HUDScene extends Phaser.Scene {
 
   private showToast(payload: ToastEventPayload): void {
     // Olay türüne göre yumuşak Web Audio ses efekti
-    if (payload.textKey === "toast.served") {
-      soundSystem.playCash();
+    if (payload.textKey === "toast.orderTaken") {
+      soundSystem.playOrderTaken();
+    } else if (payload.textKey === "toast.served") {
+      soundSystem.playServe();
     } else if (payload.textKey === "toast.windowCleaned") {
       soundSystem.playClean();
     } else if (payload.textKey === "toast.customerAngry" || payload.kind === "error") {
@@ -588,9 +842,9 @@ export class HUDScene extends Phaser.Scene {
     const cx = LAYOUT_METRICS.gameWidth / 2;
     const cy = LAYOUT_METRICS.gameHeight / 2;
 
-    // Karartma arka planı
+    // Karartma arka planı (tüm geniş ekranları kaplar)
     const dim = this.add
-      .rectangle(cx, cy, LAYOUT_METRICS.gameWidth, LAYOUT_METRICS.gameHeight, 0x000000, 0.55)
+      .rectangle(cx, cy, 2000, LAYOUT_METRICS.gameHeight + 100, 0x000000, 0.55)
       .setDepth(40)
       .setInteractive();
 
@@ -643,6 +897,7 @@ export class HUDScene extends Phaser.Scene {
     const infoBoxY = cy + cardH / 2 - 116;
 
     if (summary.leveledUp) {
+      soundSystem.playLevelUp();
       const box = this.add.graphics().setDepth(42);
       box.fillStyle(PALETTE.success, 0.16);
       box.fillRoundedRect(cx - 210, infoBoxY - 40, 420, 74, 12);
@@ -716,10 +971,19 @@ export class HUDScene extends Phaser.Scene {
       extraElements.push(maxTxt);
     }
 
+    const autoSaveNote = this.add
+      .text(cx, cy + cardH / 2 - 80, t("summary.autoSaved", { day: summary.day }), {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "11px",
+        color: PALETTE.uiTextMuted,
+      })
+      .setOrigin(0.5)
+      .setDepth(43);
+
     const nextBtn = createRoundedButton(
       this,
       cx,
-      cy + cardH / 2 - 42,
+      cy + cardH / 2 - 38,
       260,
       48,
       t("summary.nextDay", { nextDay: summary.day + 1 }),
@@ -728,7 +992,7 @@ export class HUDScene extends Phaser.Scene {
       },
     ).setDepth(45);
 
-    this.summaryElements = [dim, card, title, statsText, ...extraElements, nextBtn];
+    this.summaryElements = [dim, card, title, statsText, ...extraElements, autoSaveNote, nextBtn];
   }
 
   private toggleMainView(): void {
@@ -778,7 +1042,7 @@ export class HUDScene extends Phaser.Scene {
     const cy = LAYOUT_METRICS.gameHeight / 2;
 
     const dim = this.add
-      .rectangle(cx, cy, LAYOUT_METRICS.gameWidth, LAYOUT_METRICS.gameHeight, 0x000000, 0.55)
+      .rectangle(cx, cy, 2000, LAYOUT_METRICS.gameHeight + 100, 0x000000, 0.55)
       .setDepth(60)
       .setInteractive();
 

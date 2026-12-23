@@ -18,7 +18,11 @@ export const ClientMessage = {
   BUY_RECIPE: "BUY_RECIPE",
   BUY_INGREDIENT: "BUY_INGREDIENT",
   CLAIM_EMERGENCY_SUPPLY: "CLAIM_EMERGENCY_SUPPLY",
+  CLAIM_RECOVERY_GRANT: "CLAIM_RECOVERY_GRANT",
   SET_SHOP_OPEN: "SET_SHOP_OPEN",
+  SET_PAUSED: "SET_PAUSED",
+  SET_GAME_SPEED: "SET_GAME_SPEED",
+  UPDATE_PROFILE: "UPDATE_PROFILE",
   BUY_DECOR: "BUY_DECOR",
   PLACE_DECOR: "PLACE_DECOR",
   MOVE_DECOR: "MOVE_DECOR",
@@ -45,6 +49,7 @@ export const ServerEvent = {
   TOAST: "TOAST",
   DAY_SUMMARY: "DAY_SUMMARY",
   BUBBLE: "BUBBLE",
+  SAVE_SNAPSHOT: "SAVE_SNAPSHOT",
 } as const;
 
 export interface MovePlayerPayload {
@@ -76,6 +81,19 @@ export interface BuyIngredientPayload {
 
 export interface SetShopOpenPayload {
   open: boolean;
+}
+
+export interface SetPausedPayload {
+  paused: boolean;
+}
+
+export interface SetGameSpeedPayload {
+  speed: 1 | 2;
+}
+
+export interface UpdateProfilePayload {
+  name?: string;
+  color?: string;
 }
 
 export interface BuyDecorPayload {

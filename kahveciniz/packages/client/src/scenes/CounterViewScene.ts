@@ -1,14 +1,19 @@
 import Phaser from "phaser";
-import { ECONOMY_DATA, EXPANSIONS_BY_ID, MINIGAME_SKILLS_BY_ID, t } from "@kahveciniz/shared";
+import {
+  ECONOMY_DATA,
+  MINIGAME_SKILLS_BY_ID,
+  VIEW_LAYOUT_DATA,
+  formatPlayerBadge,
+  t,
+} from "@kahveciniz/shared";
 import type { ArtId } from "../art/ArtManifest.js";
 import { artProvider } from "../art/ArtProvider.js";
+import { drawBackBleedStrip, drawFrontBleedStrip } from "../entities/drawAtmosphere.js";
 import {
-  BACK_EQUIPMENT_SLOTS,
   BACK_METRICS,
   BACK_VIEW_OFFSET_X,
 } from "../entities/drawBackView.js";
 import {
-  COUNTER_EQUIPMENT_SLOTS,
   COUNTER_METRICS,
   COUNTER_WINDOW_RECT,
 } from "../entities/drawCounterView.js";
@@ -22,6 +27,7 @@ import {
 import { BubbleSystem } from "../systems/BubbleSystem.js";
 import { soundSystem } from "../systems/SoundSystem.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { getViewportMetrics } from "../theme/viewport.js";
 import { BrewSelectModal } from "../ui/BrewSelectModal.js";
 import { LatteArtModal } from "../ui/LatteArtModal.js";
 import { PastryShowcaseModal } from "../ui/PastryShowcaseModal.js";
@@ -94,20 +100,19 @@ export class CounterViewScene extends Phaser.Scene {
 
   // Arka Görünüm katmanları
   private backStockGraphics!: Phaser.GameObjects.Graphics;
-  private backDoorsGraphics!: Phaser.GameObjects.Graphics;
   private backTrashGraphics!: Phaser.GameObjects.Graphics;
   private backHeldCupGraphics!: Phaser.GameObjects.Graphics;
-  private kitchenDoorLabel!: Phaser.GameObjects.Text;
-  private restroomDoorLabel!: Phaser.GameObjects.Text;
 
   // Ortak / HUD bağlantılı öğeler
   private registerLabel!: Phaser.GameObjects.Text;
   private windowBadgeText!: Phaser.GameObjects.Text;
+  private mainOrderStripText!: Phaser.GameObjects.Text;
   private porcelainText!: Phaser.GameObjects.Text;
   private sinkBtnText!: Phaser.GameObjects.Text;
   private sinkBtnBg!: Phaser.GameObjects.Graphics;
   private toBackBtn!: Phaser.GameObjects.Container;
   private toFrontBtn!: Phaser.GameObjects.Container;
+  private vignetteImage!: Phaser.GameObjects.Image;
 
   private readonly dirtyTableBadges = new Map<string, Phaser.GameObjects.Text>();
   private readonly stockCountTexts = new Map<string, Phaser.GameObjects.Text>();
@@ -139,7 +144,6 @@ export class CounterViewScene extends Phaser.Scene {
   private lastStockFp = "";
   private lastDecorFp = "";
   private lastTablesFp = "";
-  private lastDoorsFp = "";
   private lastRegisterOrdering: boolean | null = null;
 
   constructor() {
@@ -149,12 +153,38 @@ export class CounterViewScene extends Phaser.Scene {
   public create(): void {
     const w = LAYOUT_METRICS.gameWidth;
     const h = LAYOUT_METRICS.gameHeight;
+    const bleedX = VIEW_LAYOUT_DATA.viewport.bleedX;
+    const vm = getViewportMetrics(this);
 
     this.cameras.main.setBackgroundColor(PALETTE.canvasBg);
-    this.cameras.main.setBounds(0, 0, w * 2, h);
-    this.cameras.main.scrollX = 0;
+    this.cameras.main.setBounds(-bleedX, 0, BACK_VIEW_OFFSET_X + w + bleedX * 2, h);
+    this.cameras.main.scrollX = -vm.sideBleed;
     this.facing = "front";
     this.registry.set("counterFacing", "front");
+
+    // N0: Geniş ekranlarda yanlarda boşluk kalmaması için önbellekli taşma (bleed) şeritleri
+    if (!this.textures.exists("front_bleed_n0")) {
+      const tg = this.make.graphics({ x: 0, y: 0 }, false);
+      drawFrontBleedStrip(tg, bleedX);
+      tg.generateTexture("front_bleed_n0", bleedX, h);
+      tg.destroy();
+    }
+    if (!this.textures.exists("back_bleed_left_n0")) {
+      const tg = this.make.graphics({ x: 0, y: 0 }, false);
+      drawBackBleedStrip(tg, bleedX, "left");
+      tg.generateTexture("back_bleed_left_n0", bleedX, h);
+      tg.destroy();
+    }
+    if (!this.textures.exists("back_bleed_right_n0")) {
+      const tg = this.make.graphics({ x: 0, y: 0 }, false);
+      drawBackBleedStrip(tg, bleedX, "right");
+      tg.generateTexture("back_bleed_right_n0", bleedX, h);
+      tg.destroy();
+    }
+    this.add.image(-bleedX, 0, "front_bleed_n0").setOrigin(0, 0).setDepth(3);
+    this.add.image(w, 0, "front_bleed_n0").setOrigin(0, 0).setDepth(3);
+    this.add.image(BACK_VIEW_OFFSET_X - bleedX, 0, "back_bleed_left_n0").setOrigin(0, 0).setDepth(3);
+    this.add.image(BACK_VIEW_OFFSET_X + w, 0, "back_bleed_right_n0").setOrigin(0, 0).setDepth(3);
 
     // ================= ÖN GÖRÜNÜM (x: 0..960) =================
     this.windowStreetGraphics = this.add.graphics().setDepth(0);
@@ -230,9 +260,23 @@ export class CounterViewScene extends Phaser.Scene {
     const frontCounterKey = artProvider.ensureBakedLayer(
       this,
       "front_counter_wood",
-      "counter_fg_wood_f3",
+      "counter_fg_wood_r3",
     );
     this.add.image(0, 0, frontCounterKey).setOrigin(0, 0).setDepth(10);
+
+    // R3: Ana görünüm üst sipariş fişleri şeridi (sadece bekleyen sipariş varken görünür)
+    this.mainOrderStripText = this.add
+      .text(w / 2, 102, "", {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "11px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextLight,
+        backgroundColor: "#3E2C23E6",
+        padding: { x: 10, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(22)
+      .setVisible(false);
 
     // Kasa (Ön Görünüm sol)
     this.registerGraphics = this.add.graphics().setDepth(12);
@@ -300,61 +344,18 @@ export class CounterViewScene extends Phaser.Scene {
       "cafe_vignette",
       "cafe_vignette_f3",
     );
-    this.add.image(0, 0, vignetteKey).setOrigin(0, 0).setScrollFactor(0).setDepth(21);
+    this.vignetteImage = this.add
+      .image(0, 0, vignetteKey)
+      .setOrigin(0, 0)
+      .setDisplaySize(vm.width, vm.height)
+      .setScrollFactor(0)
+      .setDepth(21);
 
-    this.backDoorsGraphics = this.add.graphics().setDepth(4);
     this.backStockGraphics = this.add.graphics().setDepth(6);
     this.backTrashGraphics = this.add.graphics().setDepth(17);
     this.backHeldCupGraphics = this.add.graphics().setDepth(13);
 
     this.createTrashZone(BACK_METRICS.trashX, BACK_METRICS.trashY);
-
-    // Mutfak & Tuvalet Kapıları (tıklanabilir)
-    this.kitchenDoorLabel = this.add
-      .text(BACK_METRICS.kitchenDoorX, BACK_METRICS.kitchenDoorY - 52, t("view.kitchenDoor"), {
-        fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "10px",
-        fontStyle: "bold",
-        color: PALETTE.uiTextLight,
-        align: "center",
-      })
-      .setOrigin(0.5)
-      .setDepth(6);
-
-    const kDoorM = artProvider.getMetrics("kitchen_door");
-    const kitchenDoorZone = this.add
-      .zone(
-        BACK_METRICS.kitchenDoorX + kDoorM.hitOffsetX,
-        BACK_METRICS.kitchenDoorY + kDoorM.hitOffsetY,
-        kDoorM.hitWidth,
-        kDoorM.hitHeight,
-      )
-      .setInteractive({ useHandCursor: true })
-      .setDepth(8);
-    kitchenDoorZone.on("pointerdown", () => this.handleRoomDoorTap("kitchen"));
-
-    this.restroomDoorLabel = this.add
-      .text(BACK_METRICS.restroomDoorX, BACK_METRICS.restroomDoorY - 52, t("view.restroomDoor"), {
-        fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "10px",
-        fontStyle: "bold",
-        color: PALETTE.uiTextLight,
-        align: "center",
-      })
-      .setOrigin(0.5)
-      .setDepth(6);
-
-    const rDoorM = artProvider.getMetrics("restroom_door");
-    const restroomDoorZone = this.add
-      .zone(
-        BACK_METRICS.restroomDoorX + rDoorM.hitOffsetX,
-        BACK_METRICS.restroomDoorY + rDoorM.hitOffsetY,
-        rDoorM.hitWidth,
-        rDoorM.hitHeight,
-      )
-      .setInteractive({ useHandCursor: true })
-      .setDepth(8);
-    restroomDoorZone.on("pointerdown", () => this.handleRoomDoorTap("restroom"));
 
     // Arka raf stok sayaç etiketleri
     const shelfSpecs: Array<[string, number, number, string]> = [
@@ -414,10 +415,10 @@ export class CounterViewScene extends Phaser.Scene {
       }
     });
 
-    // ================= EKRAN KENARI DÖN OKLARI (Sabit Ekran) =================
+    // ================= EKRAN KENARI DÖN OKLARI (Sabit Ekran + Güvenli Alan) =================
     this.toBackBtn = createRoundedButton(
       this,
-      w - 64,
+      vm.width - Math.max(64, vm.insets.right + 58),
       316,
       104,
       48,
@@ -431,7 +432,7 @@ export class CounterViewScene extends Phaser.Scene {
 
     this.toFrontBtn = createRoundedButton(
       this,
-      64,
+      Math.max(64, vm.insets.left + 58),
       316,
       108,
       48,
@@ -443,6 +444,21 @@ export class CounterViewScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(26)
       .setVisible(false);
+
+    const handleResize = (): void => {
+      const m = getViewportMetrics(this);
+      this.vignetteImage.setDisplaySize(m.width, m.height);
+      this.toBackBtn.setPosition(m.width - Math.max(64, m.insets.right + 58), 316);
+      this.toFrontBtn.setPosition(Math.max(64, m.insets.left + 58), 316);
+      if (!this.isTransitioning) {
+        this.cameras.main.scrollX =
+          this.facing === "back" ? BACK_VIEW_OFFSET_X - m.sideBleed : -m.sideBleed;
+      }
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, handleResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, handleResize);
+    });
 
     // ================= MODALLAR & BALONLAR =================
     this.bubbleSystem = new BubbleSystem(this);
@@ -526,7 +542,9 @@ export class CounterViewScene extends Phaser.Scene {
     this.isTransitioning = true;
     soundSystem.playClick();
 
-    const targetScrollX = target === "back" ? BACK_VIEW_OFFSET_X : 0;
+    const vm = getViewportMetrics(this);
+    const targetScrollX =
+      target === "back" ? BACK_VIEW_OFFSET_X - vm.sideBleed : -vm.sideBleed;
     this.toBackBtn.setVisible(target === "front");
     this.toFrontBtn.setVisible(target === "back");
 
@@ -575,8 +593,8 @@ export class CounterViewScene extends Phaser.Scene {
     this.syncMinigamePrompt(state);
     this.syncCustomers(state.customers, dtSec);
     this.syncStations(state.stations, timeSec);
+    this.syncMainOrderStrip(state);
     this.syncStockShelves(state.inventory);
-    this.syncBackDoors(state);
     this.syncDishware(state);
     this.syncCrewBar(state.players, state.staff);
 
@@ -661,7 +679,7 @@ export class CounterViewScene extends Phaser.Scene {
       }
     });
     if (front) {
-      this.registerOrderModal.open(front, state.cleanPorcelain);
+      this.registerOrderModal.open(front, state.cleanPorcelain, state.maxPorcelain);
     } else {
       networkClient.sendInteractRegister();
     }
@@ -700,48 +718,6 @@ export class CounterViewScene extends Phaser.Scene {
     });
   }
 
-  private handleRoomDoorTap(roomId: "kitchen" | "restroom"): void {
-    const state = networkClient.getState();
-    if (!state || state.paused || state.phase !== "open" || this.anyModalOpen()) {
-      return;
-    }
-    const unlocked = Array.from(state.unlockedExpansions);
-    soundSystem.playClick();
-    if (unlocked.includes(roomId)) {
-      // Açık odaya tıklayınca Dekorasyon / Plan görünümüne geç
-      this.scene.sleep("CounterViewScene");
-      if (this.scene.isSleeping("CafeScene")) {
-        this.scene.wake("CafeScene");
-      } else {
-        this.scene.launch("CafeScene");
-      }
-      this.scene.bringToTop("HUDScene");
-    } else {
-      networkClient.sendBuyExpansion(roomId);
-    }
-  }
-
-  private syncBackDoors(state: NonNullable<ReturnType<typeof networkClient.getState>>): void {
-    const unlocked = Array.from(state.unlockedExpansions);
-    const kitchenOpen = unlocked.includes("kitchen");
-    const restroomOpen = unlocked.includes("restroom");
-    const fp = `${kitchenOpen}|${restroomOpen}`;
-    if (fp === this.lastDoorsFp) {
-      return;
-    }
-    this.lastDoorsFp = fp;
-    artProvider.drawBackDoors(this.backDoorsGraphics, kitchenOpen, restroomOpen);
-
-    const kCost = EXPANSIONS_BY_ID.kitchen?.cost ?? 320;
-    const rCost = EXPANSIONS_BY_ID.restroom?.cost ?? 220;
-    this.kitchenDoorLabel.setText(
-      kitchenOpen ? t("view.kitchenDoor") : `${t("view.kitchenDoor")}\n${kCost} TL`,
-    );
-    this.restroomDoorLabel.setText(
-      restroomOpen ? t("view.restroomDoor") : `${t("view.restroomDoor")}\n${rCost} TL`,
-    );
-  }
-
   private drawBackHeldCup(holdingRecipeId: string, timeSec: number): void {
     this.backHeldCupGraphics.clear();
     if (!holdingRecipeId) {
@@ -764,20 +740,85 @@ export class CounterViewScene extends Phaser.Scene {
     this.backHeldCupGraphics.strokeRoundedRect(x - 14, y - 16, 28, 32, 6);
   }
 
+  private syncMainOrderStrip(state: NonNullable<ReturnType<typeof networkClient.getState>>): void {
+    const orders = Array.from(state.orders);
+    if (orders.length === 0 || state.phase !== "open") {
+      this.mainOrderStripText.setVisible(false);
+      return;
+    }
+    const myId = networkClient.getSessionId();
+    const parts = orders.slice(0, 4).map((o) => {
+      const icon = o.servingPreference === "porcelain" ? "☕" : "🥤";
+      const lock = o.lockedBy && o.lockedBy !== myId ? "🔒" : "";
+      return `${icon}${t(`recipe.${o.recipeId}`)}${lock}`;
+    });
+    this.mainOrderStripText
+      .setText(`${t("view.ticketsPrefix")}${parts.join("  •  ")}`)
+      .setVisible(true);
+  }
+
   private syncStations(stations: Map<string, SyncedStation>, timeSec: number): void {
+    // R3: Tüm içecek makineleri ve pasta vitrini Ana Görünümde; makine sayısına göre dinamik slot dizilimi (viewLayout.json)
+    const drinkOrder = [
+      "filter_brewer",
+      "espresso_machine",
+      "ice_machine",
+      "turkish_stove",
+      "chocolate_machine",
+    ];
+    const drinkStations: SyncedStation[] = [];
+    stations.forEach((st) => {
+      if (st.equipmentId !== "pastry_case") {
+        drinkStations.push(st);
+      }
+    });
+    drinkStations.sort((a, b) => {
+      const ia = drinkOrder.indexOf(a.equipmentId);
+      const ib = drinkOrder.indexOf(b.equipmentId);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    const tiers = VIEW_LAYOUT_DATA.mainView.drinkMachineTiers;
+    const activeTier =
+      drinkStations.length <= 1
+        ? tiers.single
+        : drinkStations.length <= 3
+          ? tiers.medium
+          : tiers.full;
+
+    const slotByStationId = new Map<string, { x: number; y: number; scale: number }>();
+    drinkStations.forEach((st, idx) => {
+      const pos = activeTier[idx] ?? activeTier[activeTier.length - 1] ?? { x: 520, y: 472, scale: 0.6 };
+      slotByStationId.set(st.id, pos);
+    });
+
     stations.forEach((station) => {
-      // Pasta vitrini Ön Görünümde, tüm içecek makineleri Arka Görünümde konumlanır
       const slot =
         station.equipmentId === "pastry_case"
-          ? COUNTER_EQUIPMENT_SLOTS.pastry_case ?? { x: 702, y: 468 }
-          : BACK_EQUIPMENT_SLOTS[station.equipmentId] ?? { x: BACK_VIEW_OFFSET_X + 394, y: 472 };
+          ? VIEW_LAYOUT_DATA.mainView.pastryCase
+          : slotByStationId.get(station.id) ?? { x: 520, y: 472, scale: 0.62 };
+
+      const eqArtId = (
+        station.equipmentId in
+          {
+            filter_brewer: 1,
+            turkish_stove: 1,
+            espresso_machine: 1,
+            chocolate_machine: 1,
+            ice_machine: 1,
+            pastry_case: 1,
+          }
+          ? station.equipmentId
+          : "filter_brewer"
+      ) as ArtId;
+      const eqMetrics = artProvider.getMetrics(eqArtId);
 
       let vis = this.stationVisuals.get(station.id);
 
       if (!vis) {
         const graphics = this.add.graphics().setDepth(12);
         const nameLabel = this.add
-          .text(slot.x, slot.y + 44, t(`equipment.${station.equipmentId}`), {
+          .text(slot.x, slot.y + 42, t(`equipment.${station.equipmentId}`), {
             fontFamily: "Segoe UI, system-ui, sans-serif",
             fontSize: "10px",
             fontStyle: "bold",
@@ -789,31 +830,17 @@ export class CounterViewScene extends Phaser.Scene {
           .setDepth(13);
 
         const statusLabel = this.add
-          .text(slot.x, slot.y + 60, "", {
+          .text(slot.x, slot.y + 58, "", {
             fontFamily: "Segoe UI, system-ui, sans-serif",
-            fontSize: "11px",
+            fontSize: "10px",
             fontStyle: "bold",
             color: PALETTE.uiTextDark,
             backgroundColor: "#FFF8EEEE",
-            padding: { x: 5, y: 1 },
+            padding: { x: 4, y: 1 },
           })
           .setOrigin(0.5)
           .setDepth(14);
 
-        const eqArtId = (
-          station.equipmentId in
-            {
-              filter_brewer: 1,
-              turkish_stove: 1,
-              espresso_machine: 1,
-              chocolate_machine: 1,
-              ice_machine: 1,
-              pastry_case: 1,
-            }
-            ? station.equipmentId
-            : "filter_brewer"
-        ) as ArtId;
-        const eqMetrics = artProvider.getMetrics(eqArtId);
         const zone = this.add
           .zone(
             slot.x + eqMetrics.hitOffsetX,
@@ -834,7 +861,8 @@ export class CounterViewScene extends Phaser.Scene {
 
           if (latest.equipmentId === "pastry_case") {
             soundSystem.playClick();
-            this.pastryShowcaseModal.open(slot.x, slot.y);
+            const pPos = VIEW_LAYOUT_DATA.mainView.pastryCase;
+            this.pastryShowcaseModal.open(pPos.x, pPos.y);
             return;
           }
           if (latest.status === "idle") {
@@ -857,9 +885,9 @@ export class CounterViewScene extends Phaser.Scene {
         });
 
         const zoomBtn = this.add
-          .text(slot.x + 36, slot.y - 40, t("closeup.zoomHint"), {
+          .text(slot.x + 32, slot.y - 38, t("closeup.zoomHint"), {
             fontFamily: "Segoe UI, system-ui, sans-serif",
-            fontSize: "13px",
+            fontSize: "12px",
             backgroundColor: "#FFF8EEEE",
             padding: { x: 4, y: 2 },
           })
@@ -875,7 +903,8 @@ export class CounterViewScene extends Phaser.Scene {
             if (!st || st.paused || st.phase !== "open" || this.anyModalOpen()) return;
             soundSystem.playClick();
             if (station.equipmentId === "pastry_case") {
-              this.pastryShowcaseModal.open(slot.x, slot.y);
+              const pPos = VIEW_LAYOUT_DATA.mainView.pastryCase;
+              this.pastryShowcaseModal.open(pPos.x, pPos.y);
             } else {
               this.closeupModal.open(station.id);
             }
@@ -885,6 +914,15 @@ export class CounterViewScene extends Phaser.Scene {
         vis = { graphics, nameLabel, statusLabel, zone, zoomBtn, prevStatus: station.status };
         this.stationVisuals.set(station.id, vis);
       }
+
+      // Yeni makine açıldığında slotlar yeniden dizilirken tüm elemanları güncel konuma taşı
+      vis.nameLabel.setPosition(slot.x, slot.y + 42);
+      vis.statusLabel.setPosition(slot.x, slot.y + 58);
+      vis.zone.setPosition(slot.x + eqMetrics.hitOffsetX, slot.y + eqMetrics.hitOffsetY);
+      vis.zoomBtn.setPosition(
+        slot.x + Math.round(52 * slot.scale),
+        slot.y - Math.round(62 * slot.scale),
+      );
 
       if (vis.prevStatus === "brewing" && station.status === "ready") {
         soundSystem.playBrewReady();
@@ -897,7 +935,7 @@ export class CounterViewScene extends Phaser.Scene {
         equipmentId: station.equipmentId,
         cx: slot.x,
         cy: slot.y,
-        scale: station.equipmentId === "pastry_case" ? 0.68 : 0.6,
+        scale: slot.scale,
         status: station.status,
         progressRatio: ratio,
         timeSec,
@@ -1103,13 +1141,16 @@ export class CounterViewScene extends Phaser.Scene {
     }
 
     const entries: CrewEntry[] = [];
-    const mySessionId = networkClient.getSessionId();
 
+    const hostId = networkClient.getState()?.hostSessionId ?? "";
+    const isMp = players.size > 1;
     players.forEach((p, sid) => {
-      const displayName = sid === mySessionId ? t("player.you") : p.name;
+      const badge = formatPlayerBadge(p.name, p.symbol);
+      const hostMark = isMp && sid === hostId ? "👑 " : "";
+      const offlineMark = p.connected ? "" : " ⏳";
       entries.push({
         key: `p:${sid}`,
-        label: `${displayName} • ${t(`role.${p.role}`)}`,
+        label: `${hostMark}${badge} • ${t(`role.${p.role}`)}${offlineMark}`,
         color: p.color,
         holding: p.holdingRecipeId,
         role: p.role,
@@ -1117,9 +1158,10 @@ export class CounterViewScene extends Phaser.Scene {
     });
 
     staff.forEach((s) => {
+      const strikeMark = s.onStrikeToday ? ` • 😴 ${t("staff.onStrike")}` : "";
       entries.push({
         key: `s:${s.id}`,
-        label: `${t(s.nameKey)} (NPC)`,
+        label: `${t(s.nameKey)} (NPC)${strikeMark}`,
         color: s.shirtColor,
         holding: s.holdingRecipeId,
         role: s.role,
@@ -1134,18 +1176,15 @@ export class CounterViewScene extends Phaser.Scene {
       }
     });
 
-    // Kasiyerler Ön Görünümde, Barista & Bulaşıkçılar Arka Görünümde kendi çalışma bölgelerinde dizilir
-    let cashierIdx = 0;
-    let baristaIdx = 0;
+    // R3: Kasiyer ve Barista Ana Görünümde, Çırak/Bulaşıkçı Depo/Mutfak lavabosunda görünür
+    let frontCrewIdx = 0;
     let dishwasherIdx = 0;
 
     for (const entry of entries) {
       const x =
-        entry.role === "cashier"
-          ? 126 + cashierIdx++ * 124
-          : entry.role === "barista"
-            ? BACK_VIEW_OFFSET_X + 440 + baristaIdx++ * 124
-            : BACK_VIEW_OFFSET_X + 148 + dishwasherIdx++ * 116;
+        entry.role === "dishwasher"
+          ? BACK_VIEW_OFFSET_X + 148 + dishwasherIdx++ * 116
+          : 120 + frontCrewIdx++ * 144;
       const y = 588;
 
       let vis = this.crewVisuals.get(entry.key);
@@ -1169,7 +1208,7 @@ export class CounterViewScene extends Phaser.Scene {
 
       vis.container.setPosition(x, y);
       vis.container.setScale(0.86);
-      vis.label.setText(entry.label);
+      vis.label.setText(entry.label).setBackgroundColor(`${entry.color}EE`);
       artProvider.drawPlayer(vis.graphics, entry.color, entry.holding);
     }
   }
@@ -1226,9 +1265,10 @@ export class CounterViewScene extends Phaser.Scene {
       promptKind === "latte_art" ? t("minigame.latteArtBtn") : t("minigame.foamBrewBtn");
     const targetStationId = foamStationId;
     // Hem ön hem arka görünümde erişilebilsin diye ekran-sabit konumda
+    const vm = getViewportMetrics(this);
     this.minigameActionBtn = createRoundedButton(
       this,
-      LAYOUT_METRICS.gameWidth / 2,
+      vm.centerX,
       416,
       176,
       44,

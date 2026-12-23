@@ -47,8 +47,9 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, status: "ok", game: "kahveciniz" });
 });
 
-app.get("/save-info", (_req, res) => {
-  res.json(saveSystem.getSaveSummary());
+app.get("/save-info", (req, res) => {
+  const slot = typeof req.query.slot === "string" ? req.query.slot : undefined;
+  res.json(saveSystem.getSaveSummary(slot));
 });
 
 const httpServer = http.createServer(app);

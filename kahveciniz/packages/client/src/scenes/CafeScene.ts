@@ -14,6 +14,7 @@ import {
   type SyncedCafeState,
 } from "../network/NetworkClient.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { getViewportMetrics } from "../theme/viewport.js";
 import { createRoundedButton } from "../ui/uiPrimitives.js";
 
 /**
@@ -49,6 +50,14 @@ export class CafeScene extends Phaser.Scene {
 
   public create(): void {
     this.cameras.main.setBackgroundColor(PALETTE.canvasBg);
+    this.cameras.main.scrollX = -getViewportMetrics(this).sideBleed;
+    const onResize = (): void => {
+      this.cameras.main.scrollX = -getViewportMetrics(this).sideBleed;
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
+    });
     this.input.mouse?.disableContextMenu();
 
     // Statik zemin, duvarlar ve tezgahı tek seferlik texture'a çevir (performans)
@@ -99,7 +108,7 @@ export class CafeScene extends Phaser.Scene {
           return;
         }
 
-        const tile = this.screenToTile(pointer.x, pointer.y);
+        const tile = this.screenToTile(pointer.worldX, pointer.worldY);
         if (!tile) {
           return;
         }
@@ -153,7 +162,7 @@ export class CafeScene extends Phaser.Scene {
       this.draggingPlacedId = null;
       this.dragStartTile = null;
 
-      const tile = this.screenToTile(pointer.x, pointer.y);
+      const tile = this.screenToTile(pointer.worldX, pointer.worldY);
       if (tile && (!startTile || tile.x !== startTile.x || tile.y !== startTile.y)) {
         networkClient.sendMoveDecor(placedId, tile.x, tile.y);
       }
@@ -251,94 +260,64 @@ export class CafeScene extends Phaser.Scene {
     this.roomOverlayElements = [];
     this.roomsGraphics.clear();
 
+    // R2: Tuvalet kaldırıldı; sağ üst köşe (x:10..11, y:0..2) Çırak Mutfağı / Bulaşık alanıdır
     const { tileSize } = ECONOMY_DATA.cafeGrid;
-    const unlocked = Array.from(state.unlockedExpansions);
+    const rx = this.offsetX + 10 * tileSize;
+    const ry = this.offsetY;
+    const rw = 2 * tileSize;
+    const rh = 3 * tileSize;
 
-    for (const exp of EXPANSIONS_DATA) {
-      if (exp.kind !== "room" || !exp.area) {
-        continue;
-      }
-      const rx = this.offsetX + exp.area.x * tileSize;
-      const ry = this.offsetY + exp.area.y * tileSize;
-      const rw = exp.area.w * tileSize;
-      const rh = exp.area.h * tileSize;
-      const isOpen = unlocked.includes(exp.id);
+    this.roomsGraphics.fillStyle(0xfef3c7, 0.72);
+    this.roomsGraphics.fillRoundedRect(rx + 2, ry + 2, rw - 4, rh - 4, 8);
+    this.roomsGraphics.lineStyle(2.5, PALETTE.woodMain, 0.9);
+    this.roomsGraphics.strokeRoundedRect(rx + 2, ry + 2, rw - 4, rh - 4, 8);
 
-      if (isOpen) {
-        const roomTint = exp.id === "restroom" ? 0xdbeafe : 0xfef3c7;
-        this.roomsGraphics.fillStyle(roomTint, 0.72);
-        this.roomsGraphics.fillRoundedRect(rx + 2, ry + 2, rw - 4, rh - 4, 8);
-        this.roomsGraphics.lineStyle(2.5, PALETTE.success, 0.9);
-        this.roomsGraphics.strokeRoundedRect(rx + 2, ry + 2, rw - 4, rh - 4, 8);
+    const openLbl = this.add
+      .text(rx + rw / 2, ry + 26, t("plan.apprenticeKitchen"), {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "11px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextDark,
+        align: "center",
+      })
+      .setOrigin(0.5)
+      .setDepth(11);
+    this.roomOverlayElements.push(openLbl);
 
-        const openLbl = this.add
-          .text(
-            rx + rw / 2,
-            exp.id === "kitchen" ? ry + 26 : ry + rh / 2,
-            t("plan.openRoom", { name: t(exp.nameKey) }),
-            {
-              fontFamily: "Segoe UI, system-ui, sans-serif",
-              fontSize: "12px",
-              fontStyle: "bold",
-              color: PALETTE.uiTextDark,
-              align: "center",
-            },
-          )
-          .setOrigin(0.5)
-          .setDepth(11);
-        this.roomOverlayElements.push(openLbl);
+    const sinkX = rx + rw / 2;
+    const sinkY = ry + rh / 2 + 10;
+    this.roomsGraphics.fillStyle(0xcbd5e1, 1);
+    this.roomsGraphics.fillRoundedRect(sinkX - 42, sinkY - 22, 84, 44, 8);
+    this.roomsGraphics.fillStyle(0x93c5fd, 0.85);
+    this.roomsGraphics.fillRoundedRect(sinkX - 32, sinkY - 12, 64, 24, 5);
+    this.roomsGraphics.lineStyle(2, PALETTE.outline, 0.9);
+    this.roomsGraphics.strokeRoundedRect(sinkX - 42, sinkY - 22, 84, 44, 8);
 
-        // Mutfak alanında Lavabo / Bulaşık istasyonu
-        if (exp.id === "kitchen") {
-          const sinkX = rx + rw / 2;
-          const sinkY = ry + rh / 2 + 12;
-          this.roomsGraphics.fillStyle(0xcbd5e1, 1);
-          this.roomsGraphics.fillRoundedRect(sinkX - 42, sinkY - 24, 84, 48, 8);
-          this.roomsGraphics.fillStyle(0x93c5fd, 0.85);
-          this.roomsGraphics.fillRoundedRect(sinkX - 32, sinkY - 14, 64, 28, 5);
-          this.roomsGraphics.lineStyle(2, PALETTE.outline, 0.9);
-          this.roomsGraphics.strokeRoundedRect(sinkX - 42, sinkY - 24, 84, 48, 8);
+    let hasApprentice = false;
+    state.staff.forEach((s) => {
+      if (s.role === "dishwasher") hasApprentice = true;
+    });
 
-          const washLabel = state.sinkWashing
-            ? t("dish.sinkWashing", { count: state.dirtyInSink })
-            : state.dirtyInSink > 0
-              ? t("dish.sinkWash", { count: state.dirtyInSink })
-              : t("dish.sinkClean");
+    const washLabel = state.sinkWashing
+      ? hasApprentice
+        ? t("dish.apprenticeAuto", { count: state.dirtyInSink })
+        : t("dish.sinkWashing", { count: state.dirtyInSink })
+      : state.dirtyInSink > 0
+        ? t("dish.sinkWash", { count: state.dirtyInSink })
+        : t("dish.sinkClean");
 
-          const washBtn = createRoundedButton(
-            this,
-            sinkX,
-            ry + rh - 24,
-            rw - 12,
-            34,
-            washLabel,
-            () => networkClient.sendWashDishes(),
-            state.dirtyInSink > 0 ? PALETTE.info : 0x6b7280,
-            state.dirtyInSink > 0 ? 0x3b82f6 : 0x6b7280,
-          ).setDepth(14);
-          this.roomOverlayElements.push(washBtn);
-        }
-      } else {
-        this.roomsGraphics.fillStyle(0x2b211b, 0.72);
-        this.roomsGraphics.fillRoundedRect(rx + 2, ry + 2, rw - 4, rh - 4, 8);
-        this.roomsGraphics.lineStyle(2.5, PALETTE.warning, 0.9);
-        this.roomsGraphics.strokeRoundedRect(rx + 2, ry + 2, rw - 4, rh - 4, 8);
-
-        const canAfford = state.money >= exp.cost;
-        const btn = createRoundedButton(
-          this,
-          rx + rw / 2,
-          ry + rh / 2,
-          rw - 14,
-          56,
-          t("plan.lockedRoom", { name: t(exp.nameKey), cost: exp.cost }),
-          () => networkClient.sendBuyExpansion(exp.id),
-          canAfford ? PALETTE.warning : 0x6b7280,
-          canAfford ? 0xe08b46 : 0x6b7280,
-        ).setDepth(14);
-        this.roomOverlayElements.push(btn);
-      }
-    }
+    const washBtn = createRoundedButton(
+      this,
+      sinkX,
+      ry + rh - 24,
+      rw - 12,
+      34,
+      washLabel,
+      () => networkClient.sendWashDishes(),
+      state.dirtyInSink > 0 ? PALETTE.info : 0x6b7280,
+      state.dirtyInSink > 0 ? 0x3b82f6 : 0x6b7280,
+    ).setDepth(14);
+    this.roomOverlayElements.push(washBtn);
   }
 
   private rebuildToolbar(state: SyncedCafeState): void {
@@ -446,7 +425,7 @@ export class CafeScene extends Phaser.Scene {
     if (!this.selectedBagDecorId && !this.draggingPlacedId) {
       return;
     }
-    const tile = this.screenToTile(pointer.x, pointer.y);
+    const tile = this.screenToTile(pointer.worldX, pointer.worldY);
     if (!tile) {
       return;
     }

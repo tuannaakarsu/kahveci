@@ -6,7 +6,7 @@ import {
   type SyncedCustomer,
 } from "../network/NetworkClient.js";
 import { soundSystem } from "../systems/SoundSystem.js";
-import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { PALETTE } from "../theme/palette.js";
 import { createRoundedButton } from "./uiPrimitives.js";
 
 /**
@@ -29,18 +29,20 @@ export class RegisterOrderModal {
     return this.openFlag;
   }
 
-  public open(customer: SyncedCustomer, cleanPorcelain: number): void {
+  public open(customer: SyncedCustomer, cleanPorcelain: number, maxPorcelain: number): void {
     if (this.openFlag) {
       this.close();
     }
     this.openFlag = true;
     this.targetCustomerId = customer.id;
 
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2;
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+    const cx = viewW / 2;
+    const cy = viewH / 2;
 
     const dim = this.scene.add
-      .rectangle(cx, cy, LAYOUT_METRICS.gameWidth, LAYOUT_METRICS.gameHeight, 0x000000, 0.5)
+      .rectangle(cx, cy, viewW + 40, viewH + 40, 0x000000, 0.5)
       .setDepth(42)
       .setInteractive();
     dim.on("pointerdown", () => this.close());
@@ -105,11 +107,14 @@ export class RegisterOrderModal {
       PALETTE.woodDark,
     ).setDepth(46);
 
-    // 2) Porselen Fincan butonu (temiz fincan yoksa pasif!)
+    // 2) Porselen Fincan butonu (L1-L2'de kilitli, L3+'ta temiz fincan yoksa pasif)
     const hasPorcelain = cleanPorcelain > 0;
-    const porcelainLabel = hasPorcelain
-      ? t("register.porcelainBtn", { clean: cleanPorcelain })
-      : t("register.porcelainEmpty");
+    const porcelainLabel =
+      maxPorcelain <= 0
+        ? t("shop.unlockAtLevel", { level: 3 })
+        : hasPorcelain
+          ? t("register.porcelainBtn", { clean: cleanPorcelain })
+          : t("register.porcelainEmpty");
 
     let porcelainObj: Phaser.GameObjects.GameObject;
     if (hasPorcelain) {

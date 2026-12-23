@@ -10,6 +10,7 @@ import {
   type BuyPorcelainTierPayload,
   type BuyRecipePayload,
   type BuySkillPayload,
+  type CafeSaveData,
   type CollectBrewPayload,
   type CollectDirtyDishesPayload,
   type CustomerBehaviorState,
@@ -30,7 +31,9 @@ import {
   type SaveSummaryInfo,
   type ServeCustomerPayload,
   type ServingPreference,
+  type SetGameSpeedPayload,
   type SetMinigameActivePayload,
+  type SetPausedPayload,
   type SetRolePayload,
   type SetShopOpenPayload,
   type StaffRole,
@@ -39,7 +42,9 @@ import {
   type SubmitMinigameResultPayload,
   type ToastEventPayload,
   type UnlockPastrySourcePayload,
+  type UpdateProfilePayload,
 } from "@kahveciniz/shared";
+import { profileStore } from "../systems/ProfileStore.js";
 
 /**
  * Colyseus Schema'dan istemciye senkronize edilen alanların salt-okunur görünümü.
@@ -55,6 +60,8 @@ export interface SyncedPlayer {
   holdingRecipeId: string;
   holdingEnhanced: boolean;
   color: string;
+  symbol: string;
+  connected: boolean;
 }
 
 export interface SyncedStaff {
@@ -66,6 +73,7 @@ export interface SyncedStaff {
   holdingRecipeId: string;
   shirtColor: string;
   working: boolean;
+  onStrikeToday: boolean;
 }
 
 export interface SyncedCustomer {
@@ -133,6 +141,7 @@ export interface SyncedPastrySlot {
 
 export interface SyncedCafeState {
   roomCode: string;
+  hostSessionId: string;
   money: number;
   reputation: number;
   day: number;
@@ -144,7 +153,9 @@ export interface SyncedCafeState {
   dayDuration: number;
   phase: DayPhase;
   paused: boolean;
+  gameSpeed: number;
   windowCleanedToday: boolean;
+  recoveryClaimedToday: boolean;
   dailyRevenue: number;
   dailyTips: number;
   dailyWages: number;
@@ -190,6 +201,45 @@ export interface ConnectionStatusEvent {
 type ConnectionStatusListener = (event: ConnectionStatusEvent) => void;
 
 const MAX_RECONNECT_ATTEMPTS = 5;
+const DEVICE_SLOT_STORAGE_KEY = "kahveciniz_device_id";
+const LOCAL_SAVE_STORAGE_KEY = "kahveciniz_local_save_v1";
+
+function getDeviceSaveSlotId(): string {
+  try {
+    let existing = window.localStorage.getItem(DEVICE_SLOT_STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{6,32}$/.test(existing)) {
+      return existing;
+    }
+    const rand = Math.random().toString(36).slice(2, 10);
+    existing = `dev_${Date.now().toString(36)}_${rand}`.slice(0, 28);
+    window.localStorage.setItem(DEVICE_SLOT_STORAGE_KEY, existing);
+    return existing;
+  } catch {
+    return "default";
+  }
+}
+
+function saveLocalBackup(data: CafeSaveData): void {
+  try {
+    window.localStorage.setItem(LOCAL_SAVE_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Depolama erişilemezse yoksay
+  }
+}
+
+function loadLocalBackup(): CafeSaveData | null {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_SAVE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CafeSaveData>;
+    if (typeof parsed.day !== "number" || typeof parsed.money !== "number") {
+      return null;
+    }
+    return parsed as CafeSaveData;
+  } catch {
+    return null;
+  }
+}
 
 function resolveServerUrl(): string {
   const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined)?.trim();
@@ -223,15 +273,31 @@ export class NetworkClient {
   }
 
   public async fetchSaveInfo(): Promise<SaveSummaryInfo> {
+    const slotId = getDeviceSaveSlotId();
+    const localBackup = loadLocalBackup();
     try {
-      const res = await fetch(`${resolveServerHttpUrl()}/save-info`);
-      if (!res.ok) {
-        return { exists: false };
+      const res = await fetch(
+        `${resolveServerHttpUrl()}/save-info?slot=${encodeURIComponent(slotId)}`,
+      );
+      if (res.ok) {
+        const serverInfo = (await res.json()) as SaveSummaryInfo;
+        if (serverInfo.exists) {
+          return serverInfo;
+        }
       }
-      return (await res.json()) as SaveSummaryInfo;
     } catch {
-      return { exists: false };
+      // Sunucu erişilemezse tarayıcı yedeğine bak
     }
+    if (localBackup) {
+      return {
+        exists: true,
+        day: localBackup.day,
+        money: localBackup.money,
+        reputation: localBackup.reputation,
+        savedAt: localBackup.savedAt,
+      };
+    }
+    return { exists: false };
   }
 
   public async connectToCafe(options?: { loadSave?: boolean }): Promise<Room<SyncedCafeState>> {
@@ -239,7 +305,16 @@ export class NetworkClient {
       return this.room;
     }
 
-    const room = await this.client.create<SyncedCafeState>("cafe", options ?? {});
+    const prof = profileStore.get();
+    const slotId = getDeviceSaveSlotId();
+    const clientSaveData = options?.loadSave ? loadLocalBackup() ?? undefined : undefined;
+    const room = await this.client.create<SyncedCafeState>("cafe", {
+      ...(options ?? {}),
+      saveSlotId: slotId,
+      clientSaveData,
+      name: prof.name,
+      color: prof.color,
+    });
     this.attachRoom(room);
     this.emitConnectionStatus({ status: "connected" });
     return room;
@@ -251,7 +326,11 @@ export class NetworkClient {
       this.room = null;
     }
 
-    const room = await this.client.joinById<SyncedCafeState>(roomCode.trim());
+    const prof = profileStore.get();
+    const room = await this.client.joinById<SyncedCafeState>(roomCode.trim(), {
+      name: prof.name,
+      color: prof.color,
+    });
     this.attachRoom(room);
     this.emitConnectionStatus({ status: "connected" });
     return room;
@@ -271,6 +350,12 @@ export class NetworkClient {
 
     room.onMessage(ServerEvent.BUBBLE, (payload: BubbleEventPayload) => {
       this.bubbleListeners.forEach((cb) => cb(payload));
+    });
+
+    room.onMessage(ServerEvent.SAVE_SNAPSHOT, (payload: CafeSaveData) => {
+      if (payload && typeof payload.day === "number") {
+        saveLocalBackup(payload);
+      }
     });
 
     room.onLeave((code) => {
@@ -398,6 +483,21 @@ export class NetworkClient {
     this.room?.send(ClientMessage.SET_SHOP_OPEN, payload);
   }
 
+  public sendSetPaused(paused: boolean): void {
+    const payload: SetPausedPayload = { paused };
+    this.room?.send(ClientMessage.SET_PAUSED, payload);
+  }
+
+  public sendSetGameSpeed(speed: 1 | 2): void {
+    const payload: SetGameSpeedPayload = { speed };
+    this.room?.send(ClientMessage.SET_GAME_SPEED, payload);
+  }
+
+  public sendUpdateProfile(name: string, color: string): void {
+    const payload: UpdateProfilePayload = { name, color };
+    this.room?.send(ClientMessage.UPDATE_PROFILE, payload);
+  }
+
   public sendBuyEquipment(equipmentId: string): void {
     const payload: BuyEquipmentPayload = { equipmentId };
     this.room?.send(ClientMessage.BUY_EQUIPMENT, payload);
@@ -415,6 +515,10 @@ export class NetworkClient {
 
   public sendClaimEmergencySupply(): void {
     this.room?.send(ClientMessage.CLAIM_EMERGENCY_SUPPLY, {});
+  }
+
+  public sendClaimRecoveryGrant(): void {
+    this.room?.send(ClientMessage.CLAIM_RECOVERY_GRANT, {});
   }
 
   public sendBuyDecor(decorId: string): void {

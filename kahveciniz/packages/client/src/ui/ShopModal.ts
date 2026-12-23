@@ -95,8 +95,8 @@ export class ShopModal {
       .rectangle(
         LAYOUT_METRICS.gameWidth / 2,
         LAYOUT_METRICS.gameHeight / 2,
-        LAYOUT_METRICS.gameWidth,
-        LAYOUT_METRICS.gameHeight,
+        2000,
+        LAYOUT_METRICS.gameHeight + 100,
         0x000000,
         0.58,
       )

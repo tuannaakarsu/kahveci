@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { VIEW_LAYOUT_DATA } from "@kahveciniz/shared";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
 
 export const COUNTER_WINDOW_RECT = {
@@ -9,17 +10,17 @@ export const COUNTER_WINDOW_RECT = {
 } as const;
 
 export const COUNTER_METRICS = {
-  counterTopY: 444,
-  registerX: 138,
-  registerY: 468,
-  serveTrayX: 278,
-  serveTrayY: 492,
-  frontTrashX: 376,
-  frontTrashY: 544,
+  counterTopY: VIEW_LAYOUT_DATA.mainView.counterTopY,
+  registerX: VIEW_LAYOUT_DATA.mainView.register.x,
+  registerY: VIEW_LAYOUT_DATA.mainView.register.y,
+  serveTrayX: VIEW_LAYOUT_DATA.mainView.serveTray.x,
+  serveTrayY: VIEW_LAYOUT_DATA.mainView.serveTray.y,
+  frontTrashX: VIEW_LAYOUT_DATA.mainView.trashBin.x,
+  frontTrashY: VIEW_LAYOUT_DATA.mainView.trashBin.y,
   ingredientsX: 726,
   ingredientsY: 486,
-  seatTableX: 760,
-  seatTableY: 368,
+  seatTableX: VIEW_LAYOUT_DATA.mainView.seatTable.x,
+  seatTableY: VIEW_LAYOUT_DATA.mainView.seatTable.y,
 } as const;
 
 export const COUNTER_EQUIPMENT_SLOTS: Record<string, { x: number; y: number }> = {

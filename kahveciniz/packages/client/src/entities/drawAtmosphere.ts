@@ -98,3 +98,84 @@ export function drawVignetteOverlay(g: Phaser.GameObjects.Graphics): void {
   }
 }
 
+/**
+ * N0: Geniş ekranlar (iPhone 14 19.5:9, 21:9 vb.) için Ön Görünüm sol/sağ bleed (taşma) şeridi.
+ * Tuğla duvar, tavan kirişi ve ön ahşap tezgahı kenarlara boşluksuz uzatır.
+ */
+export function drawFrontBleedStrip(g: Phaser.GameObjects.Graphics, stripW: number): void {
+  const h = LAYOUT_METRICS.gameHeight;
+  const counterY = 444;
+
+  // Terakota tuğla duvar devamı
+  g.fillStyle(PALETTE.brickBase, 1);
+  g.fillRect(0, 0, stripW, counterY);
+  for (let row = 0; row < 22; row += 1) {
+    const by = row * 21;
+    const off = row % 2 === 0 ? 18 : 36;
+    for (let bx = 0; bx < stripW; bx += 42) {
+      g.fillStyle((row + Math.floor(bx / 42)) % 3 === 0 ? PALETTE.brickAlt : PALETTE.brickHighlight, 0.45);
+      g.fillRect(bx + 1, by + 1, 40, 19);
+      g.lineStyle(1.2, PALETTE.brickMortar, 0.6);
+      g.lineBetween(bx + (off % 42), by, bx + (off % 42), by + 21);
+    }
+    g.lineStyle(1.2, PALETTE.brickMortar, 0.6);
+    g.lineBetween(0, by, stripW, by);
+  }
+
+  // Tavan kirişi devamı
+  g.fillStyle(PALETTE.woodDark, 1);
+  g.fillRect(0, 68, stripW, 12);
+
+  // Ön ahşap tezgah devamı
+  g.fillStyle(PALETTE.woodTop, 1);
+  g.fillRect(0, counterY, stripW, 96);
+  g.fillStyle(PALETTE.woodHighlight, 0.45);
+  g.fillRect(0, counterY + 2, stripW, 8);
+  g.lineStyle(1.5, PALETTE.woodMain, 0.45);
+  g.lineBetween(0, counterY + 24, stripW, counterY + 24);
+  g.lineBetween(0, counterY + 56, stripW, counterY + 56);
+  g.lineBetween(0, counterY + 82, stripW, counterY + 82);
+  g.fillStyle(PALETTE.woodMain, 1);
+  g.fillRect(0, counterY + 96, stripW, 18);
+  g.fillStyle(PALETTE.woodDark, 1);
+  g.fillRect(0, counterY + 114, stripW, h - (counterY + 114));
+  g.lineStyle(3, PALETTE.outline, 0.95);
+  g.lineBetween(0, counterY, stripW, counterY);
+  g.lineBetween(0, counterY + 96, stripW, counterY + 96);
+}
+
+/**
+ * N0: Geniş ekranlar için Depo / Arka Görünüm sol/sağ bleed (taşma) şeridi.
+ */
+export function drawBackBleedStrip(
+  g: Phaser.GameObjects.Graphics,
+  stripW: number,
+  side: "left" | "right",
+): void {
+  const h = LAYOUT_METRICS.gameHeight;
+  const counterY = 444;
+
+  g.fillStyle(PALETTE.tileCream, 1);
+  g.fillRect(0, 0, stripW, counterY);
+  g.fillStyle(PALETTE.woodDark, 1);
+  g.fillRect(0, 68, stripW, 14);
+  g.fillStyle(PALETTE.woodMain, 1);
+  g.fillRect(0, 82, stripW, 5);
+
+  if (side === "left") {
+    g.fillStyle(PALETTE.steelLight, 1);
+    g.fillRect(0, counterY, stripW, 98);
+    g.fillStyle(PALETTE.steelMid, 1);
+    g.fillRect(0, counterY + 98, stripW, h - (counterY + 98));
+  } else {
+    g.fillStyle(PALETTE.woodTop, 1);
+    g.fillRect(0, counterY, stripW, 98);
+    g.fillStyle(PALETTE.woodMain, 1);
+    g.fillRect(0, counterY + 98, stripW, 18);
+    g.fillStyle(PALETTE.woodDark, 1);
+    g.fillRect(0, counterY + 116, stripW, h - (counterY + 116));
+  }
+  g.lineStyle(3, PALETTE.outline, 0.95);
+  g.lineBetween(0, counterY, stripW, counterY);
+}
+

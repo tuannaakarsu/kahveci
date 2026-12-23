@@ -10,6 +10,7 @@ import {
 } from "../entities/drawStreet.js";
 import { networkClient } from "../network/NetworkClient.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { getViewportMetrics } from "../theme/viewport.js";
 
 interface StreetWalker {
   x: number;
@@ -53,6 +54,16 @@ export class StreetScene extends Phaser.Scene {
   }
 
   public create(): void {
+    this.cameras.main.setBackgroundColor(PALETTE.canvasBg);
+    this.cameras.main.scrollX = -getViewportMetrics(this).sideBleed;
+    const onResize = (): void => {
+      this.cameras.main.scrollX = -getViewportMetrics(this).sideBleed;
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
+    });
+
     // Statik sokak ve dükkanlar
     const staticG = this.add.graphics().setDepth(0);
     drawStreetBackdrop(staticG);

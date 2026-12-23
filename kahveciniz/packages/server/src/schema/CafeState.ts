@@ -22,6 +22,8 @@ export class PlayerState extends Schema {
   @type("boolean") holdingEnhanced = false;
   @type("boolean") holdingUsesPorcelain = false;
   @type("string") color = "#2A9D8F";
+  @type("string") symbol = "☕";
+  @type("boolean") connected = true;
 }
 
 export class CustomerState extends Schema {
@@ -60,6 +62,7 @@ export class StationState extends Schema {
   @type("string") recipeId = "";
   @type("string") orderId = "";
   @type("string") lockedBy = "";
+  @type("number") lockedAtMs = 0;
   @type("number") progress = 0;
   @type("number") duration = 0;
   @type("string") brewQualityGrade = "standard";
@@ -82,6 +85,7 @@ export class OrderState extends Schema {
   @type("string") recipeId = "";
   @type("string") servingPreference: ServingPreference = "cup";
   @type("string") lockedBy = "";
+  @type("number") lockedAtMs = 0;
 }
 
 export class PlacedDecorState extends Schema {
@@ -100,6 +104,7 @@ export class StaffState extends Schema {
   @type("string") holdingRecipeId = "";
   @type("string") shirtColor = "#4EA8DE";
   @type("boolean") working = false;
+  @type("boolean") onStrikeToday = false;
 }
 
 export class PastryDisplaySlotState extends Schema {
@@ -110,6 +115,7 @@ export class PastryDisplaySlotState extends Schema {
 
 export class CafeState extends Schema {
   @type("string") roomCode = "";
+  @type("string") hostSessionId = "";
   @type("number") money = 0;
   @type("number") reputation = 0;
   @type("number") day = 1;
@@ -121,7 +127,9 @@ export class CafeState extends Schema {
   @type("number") dayDuration = 180;
   @type("string") phase: DayPhase = "open";
   @type("boolean") paused = false;
+  @type("number") gameSpeed = 1;
   @type("boolean") windowCleanedToday = false;
+  @type("boolean") recoveryClaimedToday = false;
 
   @type("number") dailyRevenue = 0;
   @type("number") dailyTips = 0;

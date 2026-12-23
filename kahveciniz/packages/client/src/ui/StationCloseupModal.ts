@@ -3,7 +3,7 @@ import { t, type StationStatus } from "@kahveciniz/shared";
 import { drawDetailedCoffeeMachine } from "../entities/drawMachineDetailed.js";
 import { networkClient, type SyncedStation } from "../network/NetworkClient.js";
 import { soundSystem } from "../systems/SoundSystem.js";
-import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { PALETTE } from "../theme/palette.js";
 import { createRoundedButton } from "./uiPrimitives.js";
 
 /**
@@ -47,19 +47,14 @@ export class StationCloseupModal {
     this.activeStationId = stationId;
     this.lastActionStatus = null;
 
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 12;
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+    const cx = viewW / 2;
+    const cy = viewH / 2 + 12;
 
     // Arka plan karartma (dışarı tıklayınca kapatır)
     const dim = this.scene.add
-      .rectangle(
-        LAYOUT_METRICS.gameWidth / 2,
-        LAYOUT_METRICS.gameHeight / 2,
-        LAYOUT_METRICS.gameWidth,
-        LAYOUT_METRICS.gameHeight,
-        0x000000,
-        0.52,
-      )
+      .rectangle(viewW / 2, viewH / 2, viewW + 40, viewH + 40, 0x000000, 0.52)
       .setDepth(32)
       .setInteractive();
 
@@ -162,8 +157,8 @@ export class StationCloseupModal {
 
     this.titleText?.setText(t(`equipment.${station.equipmentId}`));
 
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 12;
+    const cx = this.scene.scale.width / 2;
+    const cy = this.scene.scale.height / 2 + 12;
     const ratio = station.duration > 0 ? Math.min(1, station.progress / station.duration) : 0;
 
     // Büyük ölçekli canlı makine çizimi

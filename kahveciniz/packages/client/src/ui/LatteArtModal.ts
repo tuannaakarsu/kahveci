@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { MINIGAMES_DATA, t, type MinigameGrade } from "@kahveciniz/shared";
 import { networkClient } from "../network/NetworkClient.js";
 import { soundSystem } from "../systems/SoundSystem.js";
-import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { PALETTE } from "../theme/palette.js";
 import { createRoundedButton } from "./uiPrimitives.js";
 
 interface GuidePoint {
@@ -48,8 +48,10 @@ export class LatteArtModal {
     this.isPouring = false;
     networkClient.sendSetMinigameActive(true);
 
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 12;
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+    const cx = viewW / 2;
+    const cy = viewH / 2 + 12;
     this.cupCx = cx;
     this.cupCy = cy - 4;
 
@@ -58,14 +60,7 @@ export class LatteArtModal {
     this.guidePoints = this.buildPatternPoints(pattern, this.cupCx, this.cupCy);
 
     const dim = this.scene.add
-      .rectangle(
-        LAYOUT_METRICS.gameWidth / 2,
-        LAYOUT_METRICS.gameHeight / 2,
-        LAYOUT_METRICS.gameWidth,
-        LAYOUT_METRICS.gameHeight,
-        0x000000,
-        0.58,
-      )
+      .rectangle(viewW / 2, viewH / 2, viewW + 40, viewH + 40, 0x000000, 0.58)
       .setDepth(42)
       .setInteractive();
 

@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { RECIPES_DATA, t, type RecipeConfig } from "@kahveciniz/shared";
 import { networkClient, type SyncedOrder } from "../network/NetworkClient.js";
 import { soundSystem } from "../systems/SoundSystem.js";
-import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { PALETTE } from "../theme/palette.js";
 import { createRoundedButton } from "./uiPrimitives.js";
 
 export const ASSIST_MODE_STORAGE_KEY = "kahveciniz_assist_mode";
@@ -94,20 +94,15 @@ export class BrewSelectModal {
 
     const myId = networkClient.getSessionId();
     const assistOn = isAssistModeEnabled();
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 8;
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+    const cx = viewW / 2;
+    const cy = viewH / 2 + 8;
     const panelW = 600;
     const panelH = 420;
 
     const dim = this.scene.add
-      .rectangle(
-        LAYOUT_METRICS.gameWidth / 2,
-        LAYOUT_METRICS.gameHeight / 2,
-        LAYOUT_METRICS.gameWidth,
-        LAYOUT_METRICS.gameHeight,
-        0x000000,
-        0.54,
-      )
+      .rectangle(viewW / 2, viewH / 2, viewW + 40, viewH + 40, 0x000000, 0.54)
       .setDepth(42)
       .setInteractive();
     dim.on("pointerdown", () => this.close());

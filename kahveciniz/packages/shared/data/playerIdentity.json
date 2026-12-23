@@ -1,0 +1,15 @@
+{
+  "minNameLength": 2,
+  "maxNameLength": 12,
+  "colors": [
+    { "id": "teal", "hex": "#2A9D8F", "label": "Turkuaz", "symbol": "☕" },
+    { "id": "coral", "hex": "#E76F51", "label": "Mercan", "symbol": "★" },
+    { "id": "blue", "hex": "#457B9D", "label": "Mavi", "symbol": "◆" },
+    { "id": "purple", "hex": "#9B5DE5", "label": "Mor", "symbol": "▲" },
+    { "id": "mustard", "hex": "#E9A825", "label": "Hardal", "symbol": "●" },
+    { "id": "crimson", "hex": "#C1121F", "label": "Bordo", "symbol": "✦" },
+    { "id": "olive", "hex": "#588157", "label": "Zeytin", "symbol": "♣" },
+    { "id": "magenta", "hex": "#D81159", "label": "Fuşya", "symbol": "♥" }
+  ]
+}
+

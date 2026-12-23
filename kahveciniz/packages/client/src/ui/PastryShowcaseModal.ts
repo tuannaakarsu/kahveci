@@ -83,18 +83,13 @@ export class PastryShowcaseModal {
   }
 
   private buildFrame(): void {
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 12;
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+    const cx = viewW / 2;
+    const cy = viewH / 2 + 12;
 
     const dim = this.scene.add
-      .rectangle(
-        LAYOUT_METRICS.gameWidth / 2,
-        LAYOUT_METRICS.gameHeight / 2,
-        LAYOUT_METRICS.gameWidth,
-        LAYOUT_METRICS.gameHeight,
-        0x000000,
-        0.52,
-      )
+      .rectangle(viewW / 2, viewH / 2, viewW + 40, viewH + 40, 0x000000, 0.52)
       .setScrollFactor(0)
       .setDepth(42)
       .setInteractive();
@@ -174,8 +169,8 @@ export class PastryShowcaseModal {
 
   private renderTrays(state: SyncedCafeState): void {
     this.clearContent();
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 12;
+    const cx = this.scene.scale.width / 2;
+    const cy = this.scene.scale.height / 2 + 12;
 
     const bestSource = this.getBestUnlockedSource(state);
     const sourceShort =

@@ -1,21 +1,20 @@
 import type Phaser from "phaser";
+import { VIEW_LAYOUT_DATA } from "@kahveciniz/shared";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
 
-export const BACK_VIEW_OFFSET_X = LAYOUT_METRICS.gameWidth;
+// N0: Geniş telefonlarda (19.5:9 - 21:9) ön görünüm ile depo arasında taşma olmaması için bleed boşluğu bırakılır
+export const BACK_VIEW_OFFSET_X =
+  VIEW_LAYOUT_DATA.viewport.safeWidth + VIEW_LAYOUT_DATA.viewport.bleedX * 2;
 
 export const BACK_METRICS = {
-  sinkX: BACK_VIEW_OFFSET_X + 148,
-  sinkY: 504,
-  trashX: BACK_VIEW_OFFSET_X + 278,
-  trashY: 544,
-  shelfStartX: BACK_VIEW_OFFSET_X + 124,
-  shelfY: 186,
-  kitchenDoorX: BACK_VIEW_OFFSET_X + 616,
-  kitchenDoorY: 266,
-  restroomDoorX: BACK_VIEW_OFFSET_X + 710,
-  restroomDoorY: 266,
-  trayX: BACK_VIEW_OFFSET_X + 868,
-  trayY: 496,
+  sinkX: BACK_VIEW_OFFSET_X + VIEW_LAYOUT_DATA.storageView.sink.x,
+  sinkY: VIEW_LAYOUT_DATA.storageView.sink.y,
+  trashX: BACK_VIEW_OFFSET_X + VIEW_LAYOUT_DATA.storageView.trashBin.x,
+  trashY: VIEW_LAYOUT_DATA.storageView.trashBin.y,
+  shelfStartX: BACK_VIEW_OFFSET_X + VIEW_LAYOUT_DATA.storageView.shelfStart.x,
+  shelfY: VIEW_LAYOUT_DATA.storageView.shelfStart.y,
+  trayX: BACK_VIEW_OFFSET_X + VIEW_LAYOUT_DATA.storageView.tray.x,
+  trayY: VIEW_LAYOUT_DATA.storageView.tray.y,
 } as const;
 
 export const BACK_EQUIPMENT_SLOTS: Record<string, { x: number; y: number }> = {
@@ -125,7 +124,25 @@ export function drawBackViewStaticShell(g: Phaser.GameObjects.Graphics): void {
     g.strokeRoundedRect(474 + i * 22, 248, 14, 34, 4);
   });
 
-  // Mantar pano (sağ üst, kapıların yanında)
+  // R2: Mutfak servis penceresi / bulaşık rafı (tuvalet ve kapılar kaldırıldı, mutfak çırağın alanı)
+  g.fillStyle(PALETTE.woodDark, 1);
+  g.fillRoundedRect(584, 152, 162, 128, 8);
+  g.fillStyle(PALETTE.tileBacksplash, 1);
+  g.fillRoundedRect(592, 160, 146, 112, 5);
+  g.fillStyle(PALETTE.woodMain, 1);
+  g.fillRoundedRect(580, 272, 170, 12, 4);
+  g.lineStyle(1.8, PALETTE.outline, 0.85);
+  g.strokeRoundedRect(580, 272, 170, 12, 4);
+  // Temiz fincan silüetleri
+  for (let i = 0; i < 4; i += 1) {
+    const cx = 612 + i * 32;
+    g.fillStyle(PALETTE.uiPanelBg, 1);
+    g.fillRoundedRect(cx - 8, 250, 16, 20, 4);
+    g.lineStyle(1.4, PALETTE.outline, 0.8);
+    g.strokeRoundedRect(cx - 8, 250, 16, 20, 4);
+  }
+
+  // Mantar pano (sağ üst)
   g.fillStyle(PALETTE.woodDark, 1);
   g.fillRoundedRect(764, 144, 110, 78, 6);
   g.fillStyle(0xc99363, 1);
@@ -230,39 +247,6 @@ function drawHangingShelf(
   g.lineStyle(1.8, PALETTE.outline, 0.9);
   g.strokeRoundedRect(x, y + h * 0.45, w, 10, 3);
   g.strokeRoundedRect(x, y + h - 8, w, 10, 3);
-}
-
-/**
- * Arka görünümdeki Mutfak & Tuvalet kapılarını kilitli/açık durumuna göre çizer.
- */
-export function drawBackDoors(
-  g: Phaser.GameObjects.Graphics,
-  kitchenOpen: boolean,
-  restroomOpen: boolean,
-): void {
-  g.clear();
-  drawSingleDoor(g, BACK_METRICS.kitchenDoorX, BACK_METRICS.kitchenDoorY, kitchenOpen);
-  drawSingleDoor(g, BACK_METRICS.restroomDoorX, BACK_METRICS.restroomDoorY, restroomOpen);
-}
-
-function drawSingleDoor(
-  g: Phaser.GameObjects.Graphics,
-  cx: number,
-  cy: number,
-  isOpen: boolean,
-): void {
-  g.fillStyle(isOpen ? 0xb5845a : 0x7a6254, 1);
-  g.fillRoundedRect(cx - 38, cy - 82, 76, 164, 8);
-  g.lineStyle(3, PALETTE.outline, 0.95);
-  g.strokeRoundedRect(cx - 38, cy - 82, 76, 164, 8);
-
-  // Kapı kolu
-  g.fillStyle(PALETTE.gold, 1);
-  g.fillCircle(cx + 24, cy + 8, 4.5);
-
-  // Durum ışığı / tabela plakası
-  g.fillStyle(isOpen ? PALETTE.success : PALETTE.warning, 0.95);
-  g.fillRoundedRect(cx - 30, cy - 64, 60, 24, 5);
 }
 
 /**

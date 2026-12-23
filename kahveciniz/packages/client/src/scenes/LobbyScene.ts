@@ -1,8 +1,11 @@
 import Phaser from "phaser";
-import { t } from "@kahveciniz/shared";
+import { findPlayerColor, formatPlayerBadge, t } from "@kahveciniz/shared";
 import { networkClient } from "../network/NetworkClient.js";
+import { profileStore } from "../systems/ProfileStore.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { getViewportMetrics } from "../theme/viewport.js";
 import { CodeKeypadModal } from "../ui/CodeKeypadModal.js";
+import { ProfileModal } from "../ui/ProfileModal.js";
 import { createRoundedButton } from "../ui/uiPrimitives.js";
 
 /**
@@ -13,6 +16,8 @@ import { createRoundedButton } from "../ui/uiPrimitives.js";
 export class LobbyScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private keypadModal!: CodeKeypadModal;
+  private profileModal!: ProfileModal;
+  private profilePillText!: Phaser.GameObjects.Text;
   private isConnecting = false;
 
   constructor() {
@@ -24,6 +29,14 @@ export class LobbyScene extends Phaser.Scene {
     const cy = LAYOUT_METRICS.gameHeight / 2;
 
     this.cameras.main.setBackgroundColor(PALETTE.canvasBg);
+    this.cameras.main.scrollX = -getViewportMetrics(this).sideBleed;
+    const onResize = (): void => {
+      this.cameras.main.scrollX = -getViewportMetrics(this).sideBleed;
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
+    });
 
     const card = this.add.graphics();
     card.fillStyle(PALETTE.uiPanelBg, 1);
@@ -51,15 +64,45 @@ export class LobbyScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.keypadModal = new CodeKeypadModal(this);
+    this.profileModal = new ProfileModal(this);
+
+    // N1e: Mevcut profil rozeti (tıklayınca isim & renk seçilir; ilk girişte bir kez otomatik sorulur)
+    this.profilePillText = this.add
+      .text(cx, cy - 2, "", {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "13px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextLight,
+        backgroundColor: "#2A9D8F",
+        padding: { x: 14, y: 7 },
+      })
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true });
+    this.refreshProfilePill();
+    this.profilePillText.on("pointerdown", () => {
+      if (this.isConnecting) return;
+      this.profileModal.open({
+        onSaved: () => this.refreshProfilePill(),
+      });
+    });
 
     createRoundedButton(
       this,
       cx,
-      cy + 78,
+      cy + 86,
       250,
       46,
       t("lobby.play"),
       () => {
+        if (!profileStore.hasInitialized()) {
+          this.profileModal.open({
+            onSaved: () => {
+              this.refreshProfilePill();
+              void this.handleCreateRoom(false);
+            },
+          });
+          return;
+        }
         void this.handleCreateRoom(false);
       },
       PALETTE.uiButtonPrimary,
@@ -69,7 +112,7 @@ export class LobbyScene extends Phaser.Scene {
     createRoundedButton(
       this,
       cx,
-      cy + 134,
+      cy + 140,
       250,
       46,
       t("lobby.joinRoom"),
@@ -77,9 +120,21 @@ export class LobbyScene extends Phaser.Scene {
         if (this.isConnecting) {
           return;
         }
-        this.keypadModal.open((code) => {
-          void this.handleJoinByCode(code);
-        });
+        const openKeypad = (): void => {
+          this.keypadModal.open((code) => {
+            void this.handleJoinByCode(code);
+          });
+        };
+        if (!profileStore.hasInitialized()) {
+          this.profileModal.open({
+            onSaved: () => {
+              this.refreshProfilePill();
+              openKeypad();
+            },
+          });
+          return;
+        }
+        openKeypad();
       },
       PALETTE.woodMain,
       PALETTE.woodDark,
@@ -101,9 +156,9 @@ export class LobbyScene extends Phaser.Scene {
       createRoundedButton(
         this,
         cx,
-        cy + 20,
+        cy + 36,
         360,
-        46,
+        44,
         t("lobby.continue", { day: info.day ?? 1, money: info.money ?? 0 }),
         () => {
           void this.handleCreateRoom(true);
@@ -135,6 +190,16 @@ export class LobbyScene extends Phaser.Scene {
     g.lineStyle(2.5, PALETTE.uiPanelBorder, 0.9);
     g.lineBetween(x - 8, y - 24, x - 6, y - 34);
     g.lineBetween(x + 6, y - 24, x + 8, y - 34);
+  }
+
+  private refreshProfilePill(): void {
+    const prof = profileStore.get();
+    const colorCfg = findPlayerColor(prof.color);
+    const labelName = prof.name.trim() || "Barista";
+    const badge = formatPlayerBadge(labelName, colorCfg?.symbol ?? "☕");
+    this.profilePillText
+      .setText(`${badge}  •  ✎`)
+      .setBackgroundColor(colorCfg?.hex ?? "#2A9D8F");
   }
 
   private async handleCreateRoom(loadSave: boolean): Promise<void> {

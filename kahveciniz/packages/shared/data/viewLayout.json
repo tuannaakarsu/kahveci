@@ -1,0 +1,41 @@
+{
+  "viewport": {
+    "baseHeight": 640,
+    "safeWidth": 960,
+    "minWidth": 960,
+    "maxWidth": 1494,
+    "bleedX": 300
+  },
+  "mainView": {
+    "counterTopY": 444,
+    "register": { "x": 96, "y": 472 },
+    "serveTray": { "x": 196, "y": 492 },
+    "trashBin": { "x": 268, "y": 544 },
+    "seatTable": { "x": 760, "y": 368 },
+    "pastryCase": { "x": 852, "y": 474, "scale": 0.62 },
+    "drinkMachineTiers": {
+      "single": [
+        { "x": 520, "y": 472, "scale": 0.72 }
+      ],
+      "medium": [
+        { "x": 400, "y": 472, "scale": 0.62 },
+        { "x": 536, "y": 472, "scale": 0.62 },
+        { "x": 672, "y": 472, "scale": 0.62 }
+      ],
+      "full": [
+        { "x": 356, "y": 472, "scale": 0.54 },
+        { "x": 454, "y": 472, "scale": 0.54 },
+        { "x": 552, "y": 472, "scale": 0.54 },
+        { "x": 650, "y": 472, "scale": 0.54 },
+        { "x": 748, "y": 472, "scale": 0.54 }
+      ]
+    }
+  },
+  "storageView": {
+    "sink": { "x": 148, "y": 504 },
+    "trashBin": { "x": 278, "y": 544 },
+    "shelfStart": { "x": 124, "y": 186 },
+    "tray": { "x": 868, "y": 496 }
+  }
+}
+

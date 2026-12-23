@@ -1,4 +1,4 @@
-import { RECIPES_BY_ID, STAFF_BY_ID, STAFF_DATA } from "@kahveciniz/shared";
+import { ECONOMY_DATA, RECIPES_BY_ID, STAFF_BY_ID, STAFF_DATA } from "@kahveciniz/shared";
 import { StaffState, type CafeState } from "../schema/CafeState.js";
 import type { CustomerAISystem } from "./CustomerAISystem.js";
 import type { DecorSystem } from "./DecorSystem.js";
@@ -80,18 +80,28 @@ export class StaffSystem {
     return { ok: true, data: { nameKey } };
   }
 
-  public payDailyWages(state: CafeState): number {
-    let totalWages = 0;
+  public payDailyWages(state: CafeState): { paid: number; unpaidNames: string[] } {
+    let totalPaid = 0;
+    const unpaidNames: string[] = [];
+    const debtLimit = ECONOMY_DATA.softFail.debtLimit;
+
     state.staff.forEach((npc) => {
-      totalWages += npc.dailyWage;
       npc.holdingRecipeId = "";
       npc.working = false;
+
+      if (state.money - npc.dailyWage >= debtLimit) {
+        state.money -= npc.dailyWage;
+        totalPaid += npc.dailyWage;
+        npc.onStrikeToday = false;
+      } else {
+        // N1g: Borç sınırında maaş ödenemezse işten çıkmaz, ertesi gün çalışmaz
+        npc.onStrikeToday = true;
+        unpaidNames.push(npc.nameKey);
+      }
     });
 
-    const paid = Math.min(state.money, totalWages);
-    state.money -= paid;
-    state.dailyWages = paid;
-    return paid;
+    state.dailyWages = totalPaid;
+    return { paid: totalPaid, unpaidNames };
   }
 
   public update(
@@ -108,6 +118,10 @@ export class StaffSystem {
     const mistakes: StaffMistakeEvent[] = [];
 
     state.staff.forEach((npc) => {
+      if (npc.onStrikeToday) {
+        npc.working = false;
+        return;
+      }
       const cfg = STAFF_BY_ID[npc.profileId];
       if (!cfg) {
         return;

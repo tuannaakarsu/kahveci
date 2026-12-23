@@ -48,6 +48,18 @@ export interface EconomyConfig {
     patienceDropRatio: number;
     reputationDelta: number;
   };
+  multiplayer: {
+    reconnectTimeoutSec: number;
+    lockTimeoutSec: number;
+  };
+  softFail: {
+    debtLimit: number;
+    lowReputationThreshold: number;
+    lowRepSpawnPenaltyMultiplier: number;
+    hardTimesMoneyThreshold: number;
+    hardTimesRepThreshold: number;
+    recoveryGrantMoney: number;
+  };
   cafeGrid: {
     cols: number;
     rows: number;
@@ -338,6 +350,71 @@ export interface SaveSummaryInfo {
   money?: number;
   reputation?: number;
   savedAt?: string;
+}
+
+export interface ViewSlotPosition {
+  x: number;
+  y: number;
+  scale?: number;
+}
+
+export interface ViewLayoutConfig {
+  viewport: {
+    baseHeight: number;
+    safeWidth: number;
+    minWidth: number;
+    maxWidth: number;
+    bleedX: number;
+  };
+  mainView: {
+    counterTopY: number;
+    register: ViewSlotPosition;
+    serveTray: ViewSlotPosition;
+    trashBin: ViewSlotPosition;
+    seatTable: ViewSlotPosition;
+    pastryCase: Required<ViewSlotPosition>;
+    drinkMachineTiers: {
+      single: Required<ViewSlotPosition>[];
+      medium: Required<ViewSlotPosition>[];
+      full: Required<ViewSlotPosition>[];
+    };
+  };
+  storageView: {
+    sink: ViewSlotPosition;
+    trashBin: ViewSlotPosition;
+    shelfStart: ViewSlotPosition;
+    tray: ViewSlotPosition;
+  };
+}
+
+export interface TutorialStepConfig {
+  id: string;
+  titleKey: string;
+  bodyKey: string;
+  requiresManualAck: boolean;
+}
+
+export interface TutorialDataConfig {
+  firstCustomerDelayOnDay1Sec: number;
+  steps: TutorialStepConfig[];
+  equipmentIntros: Record<string, string>;
+}
+
+export interface PlayerColorConfig {
+  id: string;
+  hex: string;
+  label: string;
+  symbol: string;
+}
+
+export interface PlayerIdentityDataConfig {
+  minNameLength: number;
+  maxNameLength: number;
+  colors: PlayerColorConfig[];
+}
+
+export interface ProfanityDataConfig {
+  words: string[];
 }
 
 export interface CustomersDataConfig {

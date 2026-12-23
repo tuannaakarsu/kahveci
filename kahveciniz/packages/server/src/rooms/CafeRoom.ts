@@ -8,12 +8,15 @@ import {
   ECONOMY_DATA,
   EQUIPMENT_BY_ID,
   EXPANSIONS_BY_ID,
+  findPlayerColor,
   INGREDIENTS_BY_ID,
   MINIGAME_SKILLS_BY_ID,
   MINIGAMES_DATA,
+  PLAYER_IDENTITY_DATA,
   RECIPES_BY_ID,
   ServerEvent,
   tileToWorld,
+  validatePlayerName,
   type BubbleEventPayload,
   type BuyDecorPayload,
   type BuyEquipmentPayload,
@@ -36,13 +39,16 @@ import {
   type RemoveDecorPayload,
   type RestockPastryPayload,
   type ServeCustomerPayload,
+  type SetGameSpeedPayload,
   type SetMinigameActivePayload,
+  type SetPausedPayload,
   type SetRolePayload,
   type SetShopOpenPayload,
   type StartBrewPayload,
   type SubmitMinigameResultPayload,
   type ToastEventPayload,
   type UnlockPastrySourcePayload,
+  type UpdateProfilePayload,
 } from "@kahveciniz/shared";
 import {
   CafeState,
@@ -64,8 +70,6 @@ import { saveSystem } from "../systems/SaveSystem.js";
 import { StaffSystem } from "../systems/StaffSystem.js";
 import { allocateRoomCode, releaseRoomCode } from "../utils/roomCode.js";
 
-const PLAYER_COLORS = ["#2A9D8F", "#E76F51", "#457B9D", "#9B5DE5"];
-
 /**
  * Otoriter kafe odası.
  * Tüm oyun mantığı sabit tick döngüsünde sunucuda çalışır.
@@ -83,17 +87,27 @@ export class CafeRoom extends Room<CafeState> {
   private readonly customerAI = new CustomerAISystem();
   private readonly staff = new StaffSystem();
   private readonly shopOpenSessions = new Set<string>();
+  private readonly manualPauseSessions = new Set<string>();
   private readonly activeMinigameSessions = new Set<string>();
   private lastSaveAtMs = 0;
+  private saveSlotId = "default";
 
   public override maxClients = Math.max(
     1,
     Math.min(8, Number(process.env.MAX_CLIENTS_PER_ROOM ?? 4) || 4),
   );
 
-  public override onCreate(options?: { loadSave?: boolean }): void {
+  public override onCreate(options?: {
+    loadSave?: boolean;
+    saveSlotId?: string;
+    clientSaveData?: unknown;
+  }): void {
     const code = allocateRoomCode();
     this.roomId = code;
+    this.saveSlotId =
+      typeof options?.saveSlotId === "string" && options.saveSlotId.trim().length > 0
+        ? options.saveSlotId.trim()
+        : code;
     this.setState(new CafeState());
     this.state.roomCode = code;
     this.economy.initialize(this.state);
@@ -104,7 +118,10 @@ export class CafeRoom extends Room<CafeState> {
     this.initializeCafeFurniture();
 
     if (options?.loadSave) {
-      const saved = saveSystem.loadSave();
+      // N1h: Önce sunucu diski (cihaz slotu), yoksa tarayıcı yedeğinden geri yükle (Render ücretsiz plan koruması)
+      const saved =
+        saveSystem.loadSave(this.saveSlotId) ??
+        saveSystem.validateClientSave(options.clientSaveData);
       if (saved) {
         saveSystem.applySave(this.state, saved);
       }
@@ -123,7 +140,10 @@ export class CafeRoom extends Room<CafeState> {
     releaseRoomCode(this.roomId);
   }
 
-  public override onJoin(client: Client): void {
+  public override onJoin(
+    client: Client,
+    options?: { name?: string; color?: string },
+  ): void {
     const { tileSize } = ECONOMY_DATA.cafeGrid;
     const spawn = tileToWorld(
       ECONOMY_DATA.layout.playerSpawnTile.x,
@@ -134,32 +154,126 @@ export class CafeRoom extends Room<CafeState> {
     const playerIndex = this.state.players.size;
     const player = new PlayerState();
     player.sessionId = client.sessionId;
-    player.name = `Oyuncu ${playerIndex + 1}`;
-    player.role = playerIndex % 2 === 0 ? "cashier" : "barista";
+
+    // N1e: İsim sunucuda doğrulanır (TR+EN küfür filtresi + uzunluk/karakter)
+    const nameCheck = validatePlayerName(typeof options?.name === "string" ? options.name : "");
+    player.name =
+      nameCheck.ok && !nameCheck.isAuto ? nameCheck.cleaned : `Barista ${playerIndex + 1}`;
+
+    // N1e: Odada aynı renk iki kişiye verilmez
+    const chosenColor = this.pickUniquePlayerColor(
+      typeof options?.color === "string" ? options.color : undefined,
+      client.sessionId,
+    );
+    player.color = chosenColor.hex;
+    player.symbol = chosenColor.symbol;
+
+    player.role = this.pickAvailableRole();
+    player.connected = true;
     player.x = spawn.x;
     player.y = spawn.y;
     player.targetX = spawn.x;
     player.targetY = spawn.y;
-    player.color = PLAYER_COLORS[playerIndex % PLAYER_COLORS.length] ?? "#2A9D8F";
 
     this.state.players.set(client.sessionId, player);
+    if (!this.state.hostSessionId || !this.state.players.has(this.state.hostSessionId)) {
+      this.state.hostSessionId = client.sessionId;
+    }
     this.refreshPauseState();
   }
 
-  public override async onLeave(client: Client, consented?: boolean): Promise<void> {
-    if (!consented) {
-      try {
-        // Mobil ağ dalgalanmalarında oyuncunun aynı oturuma geri bağlanmasına 20 sn izin ver
-        await this.allowReconnection(client, 20);
-        return;
-      } catch {
-        // Süre doldu, oyuncuyu odadan çıkar
+  /** N1f: Gün ortasında katılan oyuncuya odadaki boş bir rolü otomatik atar. */
+  private pickAvailableRole(): "cashier" | "barista" | "dishwasher" {
+    const candidateRoles: Array<"cashier" | "barista" | "dishwasher"> =
+      this.state.maxPorcelain > 0 ? ["cashier", "barista", "dishwasher"] : ["cashier", "barista"];
+    const counts = new Map<string, number>();
+    for (const r of candidateRoles) counts.set(r, 0);
+    this.state.players.forEach((p) => {
+      counts.set(p.role, (counts.get(p.role) ?? 0) + 1);
+    });
+    let bestRole: "cashier" | "barista" | "dishwasher" = "cashier";
+    let bestCount = Number.POSITIVE_INFINITY;
+    for (const r of candidateRoles) {
+      const c = counts.get(r) ?? 0;
+      if (c < bestCount) {
+        bestCount = c;
+        bestRole = r;
       }
     }
+    return bestRole;
+  }
+
+  private pickUniquePlayerColor(requested: string | undefined, ignoreSessionId: string) {
+    const usedHexes = new Set<string>();
+    this.state.players.forEach((p, sid) => {
+      if (sid !== ignoreSessionId) {
+        usedHexes.add(p.color.toUpperCase());
+      }
+    });
+    const wanted = findPlayerColor(requested);
+    if (wanted && !usedHexes.has(wanted.hex.toUpperCase())) {
+      return wanted;
+    }
+    return (
+      PLAYER_IDENTITY_DATA.colors.find((c) => !usedHexes.has(c.hex.toUpperCase())) ??
+      PLAYER_IDENTITY_DATA.colors[0]!
+    );
+  }
+
+  public override async onLeave(client: Client, consented?: boolean): Promise<void> {
+    const leavingPlayer = this.state.players.get(client.sessionId);
+    const reconnectSec = ECONOMY_DATA.multiplayer.reconnectTimeoutSec;
+
+    if (!consented && leavingPlayer) {
+      leavingPlayer.connected = false;
+      this.shopOpenSessions.delete(client.sessionId);
+      this.manualPauseSessions.delete(client.sessionId);
+      this.activeMinigameSessions.delete(client.sessionId);
+      this.refreshPauseState();
+      this.broadcastToast("toast.playerDisconnected", "warning", {
+        name: leavingPlayer.name,
+        sec: reconnectSec,
+      });
+
+      try {
+        // N1f: JSON'dan ayarlanan süre (varsayılan 90 sn) boyunca oyuncu sayısı ve rolü korunur
+        await this.allowReconnection(client, reconnectSec);
+        leavingPlayer.connected = true;
+        this.broadcastToast("toast.playerReconnected", "success", {
+          name: leavingPlayer.name,
+        });
+        return;
+      } catch {
+        // Süre doldu, oyuncuyu odadan kalıcı çıkar
+      }
+    }
+
     this.state.players.delete(client.sessionId);
     this.shopOpenSessions.delete(client.sessionId);
+    this.manualPauseSessions.delete(client.sessionId);
     this.activeMinigameSessions.delete(client.sessionId);
     this.orders.unlockAllOrdersByActor(this.state, client.sessionId);
+
+    // N1f: Oda sahibi çıktıysa sahipliği kalan ilk bağlı oyuncuya devret
+    if (this.state.hostSessionId === client.sessionId) {
+      let nextHost: PlayerState | null = null;
+      this.state.players.forEach((p) => {
+        if (!nextHost && p.connected) nextHost = p;
+      });
+      if (!nextHost) {
+        this.state.players.forEach((p) => {
+          if (!nextHost) nextHost = p;
+        });
+      }
+      if (nextHost) {
+        const chosen: PlayerState = nextHost;
+        this.state.hostSessionId = chosen.sessionId;
+        this.broadcastToast("toast.hostTransferred", "info", { name: chosen.name });
+      } else {
+        this.state.hostSessionId = "";
+      }
+    }
+
     this.refreshPauseState();
   }
 
@@ -396,6 +510,87 @@ export class CafeRoom extends Room<CafeState> {
         this.shopOpenSessions.delete(client.sessionId);
       }
       this.refreshPauseState();
+    });
+
+    this.onMessage<SetPausedPayload>(ClientMessage.SET_PAUSED, (client, payload) => {
+      // N1b: Çok oyunculuda duraklatma yok
+      if (this.state.players.size > 1) {
+        this.manualPauseSessions.clear();
+        this.refreshPauseState();
+        return;
+      }
+      if (payload?.paused) {
+        this.manualPauseSessions.add(client.sessionId);
+      } else {
+        this.manualPauseSessions.delete(client.sessionId);
+      }
+      this.refreshPauseState();
+    });
+
+    this.onMessage<SetGameSpeedPayload>(ClientMessage.SET_GAME_SPEED, (_client, payload) => {
+      // N1d: Hız ayarı yalnızca tek oyunculuda geçerlidir
+      if (this.state.players.size > 1) {
+        this.state.gameSpeed = 1;
+        return;
+      }
+      this.state.gameSpeed = payload?.speed === 2 ? 2 : 1;
+    });
+
+    this.onMessage(ClientMessage.CLAIM_RECOVERY_GRANT, (client) => {
+      if (this.state.phase !== "open") return;
+      const sf = ECONOMY_DATA.softFail;
+      const inHardTimes =
+        this.state.money <= sf.hardTimesMoneyThreshold ||
+        this.state.reputation <= sf.hardTimesRepThreshold;
+      if (!inHardTimes || this.state.recoveryClaimedToday) {
+        this.sendToast(client, "toast.recoveryDenied", "info");
+        return;
+      }
+      this.state.money += sf.recoveryGrantMoney;
+      this.state.recoveryClaimedToday = true;
+      this.broadcastToast("toast.recoveryClaimed", "success", {
+        amount: sf.recoveryGrantMoney,
+      });
+    });
+
+    this.onMessage<UpdateProfilePayload>(ClientMessage.UPDATE_PROFILE, (client, payload) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+
+      // Çok oyunculuda gün ortasında değil, yalnızca gün sonunda (veya lobide girişte) değiştirilir
+      if (this.state.players.size > 1 && this.state.phase === "open") {
+        this.sendToast(client, "settings.profileLockedInGame", "warning");
+        return;
+      }
+
+      if (typeof payload?.name === "string") {
+        const res = validatePlayerName(payload.name);
+        if (!res.ok) {
+          this.sendToast(client, res.errorKey, "warning");
+          return;
+        }
+        player.name = res.isAuto ? `Barista ${this.state.players.size}` : res.cleaned;
+      }
+
+      if (typeof payload?.color === "string") {
+        const wanted = findPlayerColor(payload.color);
+        if (wanted) {
+          let taken = false;
+          this.state.players.forEach((other, sid) => {
+            if (sid !== client.sessionId && other.color.toUpperCase() === wanted.hex.toUpperCase()) {
+              taken = true;
+            }
+          });
+          if (taken) {
+            this.sendToast(client, "profile.colorTaken", "warning");
+            return;
+          }
+          player.color = wanted.hex;
+          player.symbol = wanted.symbol;
+        }
+      }
+
+      this.sendToast(client, "profile.updated", "success");
     });
 
     this.onMessage<BuyEquipmentPayload>(ClientMessage.BUY_EQUIPMENT, (client, payload) => {
@@ -843,8 +1038,9 @@ export class CafeRoom extends Room<CafeState> {
         return;
       }
       this.lastSaveAtMs = now;
-      const ok = saveSystem.saveState(this.state);
-      if (ok) {
+      const snap = saveSystem.saveState(this.state, this.saveSlotId);
+      if (snap) {
+        this.broadcast(ServerEvent.SAVE_SNAPSHOT, snap);
         this.broadcastToast("toast.gameSaved", "success", { day: this.state.day });
       } else {
         this.sendToast(client, "toast.saveFailed", "error");
@@ -856,11 +1052,13 @@ export class CafeRoom extends Room<CafeState> {
         return;
       }
       this.progression.startNextDay(this.state, this.economy);
+      this.state.recoveryClaimedToday = false;
       this.dishware.resetForNewDay(this.state);
       this.pastry.agePastriesOnNewDay(this.state);
       this.spawner.resetForNewDay();
       this.customerAI.reset();
       this.activeMinigameSessions.clear();
+      this.manualPauseSessions.clear();
       this.refreshPauseState();
       this.broadcastToast("toast.dayStarted", "info", { day: this.state.day });
     });
@@ -871,25 +1069,29 @@ export class CafeRoom extends Room<CafeState> {
       return;
     }
 
-    // Oyuncu hareketi (tıkla-git)
-    this.updatePlayers(dtSec);
+    const speedMult = this.state.players.size <= 1 && this.state.gameSpeed === 2 ? 2 : 1;
+    const simDt = dtSec * speedMult;
 
-    // İstasyon demleme & lavabo yıkama ilerlemesi
-    this.orders.tickStations(this.state, dtSec);
-    this.dishware.tickSink(this.state, dtSec);
+    // Oyuncu hareketi (tıkla-git)
+    this.updatePlayers(simDt);
+
+    // İstasyon demleme, lavabo yıkama ve kilit zaman aşımı
+    this.orders.tickStations(this.state, simDt);
+    this.orders.expireStaleLocks(this.state, Date.now());
+    this.dishware.tickSink(this.state, simDt);
 
     // Müşteri oluşturma ve state machine
     this.spawner.update(
       this.state,
       this.progression,
-      dtSec,
+      simDt,
       this.decor.getTotalPatienceBonusSec(this.state),
     );
     const patienceMultiplier =
       this.activeMinigameSessions.size > 0 ? MINIGAMES_DATA.patienceSlowFactor : 1;
     const aiTick = this.customerAI.update(
       this.state,
-      dtSec,
+      simDt,
       this.economy,
       this.orders,
       this.dishware,
@@ -907,7 +1109,7 @@ export class CafeRoom extends Room<CafeState> {
     // NPC çalışanlar
     const mistakes = this.staff.update(
       this.state,
-      dtSec,
+      simDt,
       this.customerAI,
       this.orders,
       this.progression,
@@ -921,7 +1123,7 @@ export class CafeRoom extends Room<CafeState> {
     }
 
     // Gün zamanlayıcısı
-    this.state.dayTimeRemaining = Math.max(0, this.state.dayTimeRemaining - dtSec);
+    this.state.dayTimeRemaining = Math.max(0, this.state.dayTimeRemaining - simDt);
     if (this.state.dayTimeRemaining <= 0) {
       this.endDay();
     }
@@ -963,10 +1165,14 @@ export class CafeRoom extends Room<CafeState> {
       player.holdingUsesPorcelain = false;
     });
 
-    const wagesPaid = this.staff.payDailyWages(this.state);
+    const wageRes = this.staff.payDailyWages(this.state);
+    for (const unpaidNameKey of wageRes.unpaidNames) {
+      this.broadcastToast("toast.staffUnpaid", "warning", { name: unpaidNameKey });
+    }
     const levelRes = this.levels.evaluateDayEndLevelUp(this.state, this.dishware);
-    // Gün sonunda otomatik kayıt
-    saveSystem.saveState(this.state);
+    // Gün sonunda otomatik kayıt (sunucu diski + istemci localStorage yedeği)
+    const snap = saveSystem.saveState(this.state, this.saveSlotId) ?? saveSystem.buildSnapshot(this.state);
+    this.broadcast(ServerEvent.SAVE_SNAPSHOT, snap);
 
     const summary: DaySummaryEventPayload = {
       day: this.state.day,
@@ -979,7 +1185,7 @@ export class CafeRoom extends Room<CafeState> {
       nextLevelMissingRep: levelRes.nextLevelMissingRep,
       revenue: this.state.dailyRevenue,
       tips: this.state.dailyTips,
-      wages: wagesPaid,
+      wages: wageRes.paid,
       wasteCount: this.state.dailyWasteCount,
       wasteValue: this.state.dailyWasteValue,
       servedCount: this.state.dailyServed,
@@ -996,11 +1202,17 @@ export class CafeRoom extends Room<CafeState> {
     player.targetY = counterStandY;
   }
 
-  /** Tek oyunculu modda mağaza açıkken zamanı durdurur; çok oyunculuda akışı kesmez. */
+  /** Tek oyunculu modda mağaza/ayarlar/duraklatma açıkken zamanı durdurur; çok oyunculuda otomatik kalkar ve hız 1x olur. */
   private refreshPauseState(): void {
     const isSinglePlayer = this.state.players.size <= 1;
+    if (!isSinglePlayer) {
+      this.manualPauseSessions.clear();
+      this.state.gameSpeed = 1;
+    }
     this.state.paused =
-      isSinglePlayer && this.state.phase === "open" && this.shopOpenSessions.size > 0;
+      isSinglePlayer &&
+      this.state.phase === "open" &&
+      (this.shopOpenSessions.size > 0 || this.manualPauseSessions.size > 0);
   }
 
   private sendToast(

@@ -1,0 +1,43 @@
+{
+  "firstCustomerDelayOnDay1Sec": 0.6,
+  "steps": [
+    {
+      "id": "take_order",
+      "titleKey": "tutorial.step1.title",
+      "bodyKey": "tutorial.step1.body",
+      "requiresManualAck": false
+    },
+    {
+      "id": "brew_drink",
+      "titleKey": "tutorial.step2.title",
+      "bodyKey": "tutorial.step2.body",
+      "requiresManualAck": false
+    },
+    {
+      "id": "serve_customer",
+      "titleKey": "tutorial.step3.title",
+      "bodyKey": "tutorial.step3.body",
+      "requiresManualAck": false
+    },
+    {
+      "id": "trash_info",
+      "titleKey": "tutorial.step4.title",
+      "bodyKey": "tutorial.step4.body",
+      "requiresManualAck": true
+    },
+    {
+      "id": "storage_info",
+      "titleKey": "tutorial.step5.title",
+      "bodyKey": "tutorial.step5.body",
+      "requiresManualAck": true
+    }
+  ],
+  "equipmentIntros": {
+    "espresso_machine": "tutorial.eq.espresso_machine",
+    "ice_machine": "tutorial.eq.ice_machine",
+    "pastry_case": "tutorial.eq.pastry_case",
+    "turkish_stove": "tutorial.eq.turkish_stove",
+    "chocolate_machine": "tutorial.eq.chocolate_machine"
+  }
+}
+

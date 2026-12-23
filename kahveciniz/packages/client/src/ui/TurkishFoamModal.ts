@@ -3,7 +3,7 @@ import { MINIGAMES_DATA, t, type MinigameGrade } from "@kahveciniz/shared";
 import { drawDetailedCoffeeMachine } from "../entities/drawMachineDetailed.js";
 import { networkClient } from "../network/NetworkClient.js";
 import { soundSystem } from "../systems/SoundSystem.js";
-import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
+import { PALETTE } from "../theme/palette.js";
 import { createRoundedButton } from "./uiPrimitives.js";
 
 /**
@@ -36,18 +36,13 @@ export class TurkishFoamModal {
     this.foamLevel = Math.max(0.08, Math.min(0.65, initialProgress));
     networkClient.sendSetMinigameActive(true, stationId);
 
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 12;
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+    const cx = viewW / 2;
+    const cy = viewH / 2 + 12;
 
     const dim = this.scene.add
-      .rectangle(
-        LAYOUT_METRICS.gameWidth / 2,
-        LAYOUT_METRICS.gameHeight / 2,
-        LAYOUT_METRICS.gameWidth,
-        LAYOUT_METRICS.gameHeight,
-        0x000000,
-        0.58,
-      )
+      .rectangle(viewW / 2, viewH / 2, viewW + 40, viewH + 40, 0x000000, 0.58)
       .setDepth(42)
       .setInteractive();
 
@@ -156,8 +151,8 @@ export class TurkishFoamModal {
       return;
     }
 
-    const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2 + 12;
+    const cx = this.scene.scale.width / 2;
+    const cy = this.scene.scale.height / 2 + 12;
 
     // Cezve ve yükselen köpük
     this.stoveGraphics.clear();

@@ -4,13 +4,16 @@ import { CounterViewScene } from "./scenes/CounterViewScene.js";
 import { HUDScene } from "./scenes/HUDScene.js";
 import { LobbyScene } from "./scenes/LobbyScene.js";
 import { StreetScene } from "./scenes/StreetScene.js";
-import { LAYOUT_METRICS, PALETTE } from "./theme/palette.js";
+import { PALETTE } from "./theme/palette.js";
+import { computeLogicalGameSize } from "./theme/viewport.js";
+
+const initialSize = computeLogicalGameSize();
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: "app",
-  width: LAYOUT_METRICS.gameWidth,
-  height: LAYOUT_METRICS.gameHeight,
+  width: initialSize.width,
+  height: initialSize.height,
   backgroundColor: PALETTE.canvasBg,
   antialias: true,
   input: {
@@ -23,5 +26,27 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [LobbyScene, CounterViewScene, CafeScene, StreetScene, HUDScene],
 };
 
-new Phaser.Game(config);
+const game = new Phaser.Game(config);
 
+let resizeRaf: number | null = null;
+const scheduleViewportSync = (): void => {
+  if (resizeRaf !== null) {
+    window.cancelAnimationFrame(resizeRaf);
+  }
+  resizeRaf = window.requestAnimationFrame(() => {
+    resizeRaf = null;
+    const next = computeLogicalGameSize();
+    if (game.scale.width !== next.width || game.scale.height !== next.height) {
+      game.scale.setGameSize(next.width, next.height);
+    }
+    game.scale.refresh();
+  });
+};
+
+window.addEventListener("resize", scheduleViewportSync);
+window.addEventListener("orientationchange", () => {
+  scheduleViewportSync();
+  window.setTimeout(scheduleViewportSync, 180);
+});
+window.visualViewport?.addEventListener("resize", scheduleViewportSync);
+window.visualViewport?.addEventListener("scroll", scheduleViewportSync);

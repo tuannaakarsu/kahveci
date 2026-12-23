@@ -5,7 +5,6 @@ import {
   drawVignetteOverlay,
 } from "../entities/drawAtmosphere.js";
 import {
-  drawBackDoors,
   drawBackStockOnShelves,
   drawBackViewStaticShell,
 } from "../entities/drawBackView.js";
@@ -76,11 +75,6 @@ export interface IArtProvider {
     g: Phaser.GameObjects.Graphics,
     holdingRecipeId: string,
     timeSec: number,
-  ): void;
-  drawBackDoors(
-    g: Phaser.GameObjects.Graphics,
-    kitchenOpen: boolean,
-    restroomOpen: boolean,
   ): void;
   drawBackStockOnShelves(g: Phaser.GameObjects.Graphics, inventory: Map<string, number>): void;
   drawCustomer(g: Phaser.GameObjects.Graphics, params: CustomerDrawParams): void;
@@ -212,14 +206,6 @@ export class ProceduralArtProvider implements IArtProvider {
     timeSec: number,
   ): void {
     drawHeldCupOnTray(g, holdingRecipeId, timeSec);
-  }
-
-  public drawBackDoors(
-    g: Phaser.GameObjects.Graphics,
-    kitchenOpen: boolean,
-    restroomOpen: boolean,
-  ): void {
-    drawBackDoors(g, kitchenOpen, restroomOpen);
   }
 
   public drawBackStockOnShelves(

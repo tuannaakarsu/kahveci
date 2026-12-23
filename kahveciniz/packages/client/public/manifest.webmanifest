@@ -1,0 +1,19 @@
+{
+  "name": "Kahveciniz",
+  "short_name": "Kahveciniz",
+  "description": "2D çok oyunculu kafe yönetim oyunu",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#2b211b",
+  "theme_color": "#2b211b",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%232b211b'/%3E%3Crect x='42' y='64' width='90' height='74' rx='20' fill='%232a9d8f' stroke='%23fffdf9' stroke-width='8'/%3E%3Cpath d='M132 80 h14 a16 16 0 0 1 0 32 h-14' fill='none' stroke='%23fffdf9' stroke-width='8'/%3E%3Cellipse cx='87' cy='144' rx='54' ry='12' fill='%23dcb084'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
+

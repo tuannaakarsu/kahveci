@@ -26,7 +26,7 @@ export class CodeKeypadModal {
     const cy = LAYOUT_METRICS.gameHeight / 2;
 
     const dim = this.scene.add
-      .rectangle(cx, cy, LAYOUT_METRICS.gameWidth, LAYOUT_METRICS.gameHeight, 0x000000, 0.58)
+      .rectangle(cx, cy, 2000, LAYOUT_METRICS.gameHeight + 100, 0x000000, 0.58)
       .setDepth(50)
       .setInteractive();
     dim.on("pointerdown", () => this.close());
