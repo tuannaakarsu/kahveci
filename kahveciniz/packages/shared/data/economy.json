@@ -43,6 +43,43 @@
     "hardTimesRepThreshold": 5,
     "recoveryGrantMoney": 80
   },
+  "pricing": {
+    "unlockLevel": 2,
+    "minMultiplier": 0.7,
+    "maxMultiplier": 1.5,
+    "step": 0.05,
+    "cheapFlowBonusRate": 0.65,
+    "expensiveLinearDropRate": 0.4,
+    "expensiveQuadDropRate": 2.2,
+    "minFlowFactor": 0.3,
+    "maxFlowFactor": 1.4,
+    "expensivePatienceDropRate": 0.35,
+    "cheapPatienceBonusRate": 0.2,
+    "expensiveTipPenaltyRate": 0.6,
+    "cheapTipBonusRate": 0.35
+  },
+  "cleaning": {
+    "unlockLevel": 3,
+    "tableCrumbChance": 0.45,
+    "floorSpillIntervalSec": 52,
+    "maxMessSpots": 4,
+    "apprenticeCleanIntervalSec": 5.0,
+    "morningGraceSec": 45,
+    "dirtyPenaltyThreshold": 3,
+    "dirtyPenaltyIntervalSec": 25,
+    "dailyMaxRepPenalty": 2
+  },
+  "fixedExpenses": {
+    "unlockLevel": 4,
+    "maxDebtRepaymentRatio": 0.5,
+    "byLevel": {
+      "4": { "rent": 55, "utilities": 35 },
+      "5": { "rent": 75, "utilities": 45 },
+      "6": { "rent": 95, "utilities": 60 },
+      "7": { "rent": 115, "utilities": 75 },
+      "8": { "rent": 135, "utilities": 90 }
+    }
+  },
   "cafeGrid": {
     "cols": 12,
     "rows": 8,

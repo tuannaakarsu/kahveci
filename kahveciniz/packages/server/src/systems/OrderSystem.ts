@@ -3,6 +3,8 @@ import {
   DISHWARE_DATA,
   ECONOMY_DATA,
   RECIPES_BY_ID,
+  computeEffectivePrice,
+  computePriceTipDelta,
   tileToWorld,
   type ServingPreference,
 } from "@kahveciniz/shared";
@@ -14,8 +16,13 @@ import {
 } from "../schema/CafeState.js";
 import type { DishwareSystem } from "./DishwareSystem.js";
 import type { EconomySystem, SaleResult } from "./EconomySystem.js";
+import type { GoalSystem } from "./GoalSystem.js";
 import type { InventorySystem } from "./InventorySystem.js";
 import type { ProgressionSystem } from "./ProgressionSystem.js";
+import type { RegularSystem } from "./RegularSystem.js";
+import type { ReviewSystem } from "./ReviewSystem.js";
+import type { StatsSystem } from "./StatsSystem.js";
+import type { WeatherEventSystem } from "./WeatherEventSystem.js";
 
 export interface DrinkHolder {
   holdingRecipeId: string;
@@ -277,6 +284,11 @@ export class OrderSystem {
     economy: EconomySystem,
     decorTipBonus = 0,
     dishware?: DishwareSystem,
+    stats?: StatsSystem,
+    reviews?: ReviewSystem,
+    goals?: GoalSystem,
+    weatherEvents?: WeatherEventSystem,
+    regulars?: RegularSystem,
   ): ActionResult<SaleResult & { preferenceMismatch: boolean }> {
     const customer = state.customers.get(customerId);
     if (!customer || customer.state !== "waiting_order" || customer.served) {
@@ -364,13 +376,57 @@ export class OrderSystem {
       tipMultiplier *= DISHWARE_DATA.mismatchPenalty.tipMultiplier;
     }
 
+    const priceMult = state.priceMultipliers.get(recipe.id) ?? 1;
+    const effectivePrice = computeEffectivePrice(recipe.price, priceMult);
+    const effectiveSensitivity =
+      (customerType?.priceSensitivity ?? 1) +
+      (weatherEvents?.getPriceSensitivityBonus(state) ?? 0);
+    const priceTipDelta = computePriceTipDelta(priceMult, effectiveSensitivity);
+    const eventTipBonus = weatherEvents?.getTipBonusRate(state) ?? 0;
+    const regularTipBonus = regulars?.getTipBonus(customer.loyaltyLevel) ?? 0;
+
     const sale = economy.recordSale(
       state,
-      recipe.price,
+      effectivePrice,
       patienceRatio,
       tipMultiplier,
-      decorTipBonus + porcelainBonus + qualityTipBonus,
+      decorTipBonus + porcelainBonus + qualityTipBonus + priceTipDelta + eventTipBonus + regularTipBonus,
     );
+
+    // N2f: Eleştirmen itibar çarpanı — tek ziyarette toplam itibar değişimi ±maxReputationDelta (örn. ±4) tavanında
+    if (customerType?.reputationMultiplier && customerType.reputationMultiplier > 1) {
+      const cap = customerType.maxReputationDelta ?? 4;
+      const desiredTotal = Math.max(
+        -cap,
+        Math.min(cap, Math.round(sale.reputationDelta * customerType.reputationMultiplier)),
+      );
+      const extraRep = desiredTotal - sale.reputationDelta;
+      if (extraRep !== 0) {
+        economy.grantBonusReputation(state, extraRep);
+      }
+    }
+
+    if (customer.regularId) {
+      regulars?.recordVisit(customer.regularId, sale.mood);
+    }
+
+    const waitTimeSec = Math.max(0, customer.maxPatience - customer.patience);
+    stats?.recordSale(state, recipe.id, sale.mood, waitTimeSec);
+    reviews?.recordReview(state, {
+      customerTypeId: customer.typeId,
+      recipeId: recipe.id,
+      mood: sale.mood,
+      priceMultiplier: priceMult,
+      authorName: customer.displayName || undefined,
+      isCritic: customer.typeId === "critic",
+    });
+    goals?.onSale(state, economy, {
+      recipeId: recipe.id,
+      mood: sale.mood,
+      usedPorcelain: servedWithPorcelain,
+      isPastry: recipe.equipmentId === "pastry_case",
+      saleRevenue: effectivePrice,
+    });
     if (qualityRepBonus !== 0) {
       economy.grantBonusReputation(state, qualityRepBonus);
     }

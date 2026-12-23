@@ -15,6 +15,8 @@ export type StationStatus = "idle" | "brewing" | "ready";
 
 export type DayPhase = "open" | "summary";
 
+export type WeatherId = "sunny" | "rainy" | "cold" | "hot";
+
 export type ToastKind = "info" | "success" | "warning" | "error";
 
 /** Grid koordinatını piksel merkezine çevirir. */

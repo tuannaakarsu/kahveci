@@ -60,6 +60,37 @@ export interface EconomyConfig {
     hardTimesRepThreshold: number;
     recoveryGrantMoney: number;
   };
+  pricing: {
+    unlockLevel: number;
+    minMultiplier: number;
+    maxMultiplier: number;
+    step: number;
+    cheapFlowBonusRate: number;
+    expensiveLinearDropRate: number;
+    expensiveQuadDropRate: number;
+    minFlowFactor: number;
+    maxFlowFactor: number;
+    expensivePatienceDropRate: number;
+    cheapPatienceBonusRate: number;
+    expensiveTipPenaltyRate: number;
+    cheapTipBonusRate: number;
+  };
+  cleaning: {
+    unlockLevel: number;
+    tableCrumbChance: number;
+    floorSpillIntervalSec: number;
+    maxMessSpots: number;
+    apprenticeCleanIntervalSec: number;
+    morningGraceSec: number;
+    dirtyPenaltyThreshold: number;
+    dirtyPenaltyIntervalSec: number;
+    dailyMaxRepPenalty: number;
+  };
+  fixedExpenses: {
+    unlockLevel: number;
+    maxDebtRepaymentRatio: number;
+    byLevel: Record<string, { rent: number; utilities: number }>;
+  };
   cafeGrid: {
     cols: number;
     rows: number;
@@ -144,15 +175,22 @@ export interface CustomerTypeConfig {
   nameKey: string;
   enabled: boolean;
   spawnWeight: number;
+  special?: boolean;
+  minLevel?: number;
+  maxPerDay?: number;
+  specialSpawnChance?: number;
+  reputationMultiplier?: number;
+  maxReputationDelta?: number;
   patienceSec: number;
   drinkDurationSec: number;
   tipMultiplier: number;
   groupSizeMin: number;
   groupSizeMax: number;
   shirtPalette: string[];
-  accessory: "none" | "glasses" | "cap" | "headphones" | "laptop" | "briefcase";
+  accessory: "none" | "glasses" | "cap" | "headphones" | "laptop" | "briefcase" | "notebook" | "crown";
   hairColor: string;
   impatientEmoji: string;
+  priceSensitivity: number;
   defaultServingPreference: ServingPreference;
   expressPreferenceChance: number;
 }
@@ -324,6 +362,26 @@ export interface SavedDecorEntry {
   tileY: number;
 }
 
+export interface DayStatsRecord {
+  day: number;
+  revenue: number;
+  tips: number;
+  expenses: number;
+  wages: number;
+  netProfit: number;
+  itemsSold: Record<string, number>;
+  topSellerRecipeId: string;
+  topSellerCount: number;
+  happyCount: number;
+  neutralCount: number;
+  angryCount: number;
+  lostCount: number;
+  avgWaitTimeSec: number;
+  wasteCount: number;
+  wasteValue: number;
+  priceImpactSummary?: string;
+}
+
 export interface CafeSaveData {
   version: number;
   savedAt: string;
@@ -342,6 +400,10 @@ export interface CafeSaveData {
   porcelainTier?: string;
   unlockedSkills?: string[];
   unlockedPastrySources?: string[];
+  dayHistory?: DayStatsRecord[];
+  priceMultipliers?: Record<string, number>;
+  regulars?: RegularCustomerRecord[];
+  unpaidExpensesDebt?: number;
 }
 
 export interface SaveSummaryInfo {
@@ -394,10 +456,16 @@ export interface TutorialStepConfig {
   requiresManualAck: boolean;
 }
 
+export interface FeatureIntroConfig {
+  titleKey: string;
+  bodyKey: string;
+}
+
 export interface TutorialDataConfig {
   firstCustomerDelayOnDay1Sec: number;
   steps: TutorialStepConfig[];
   equipmentIntros: Record<string, string>;
+  featureIntros?: Record<string, FeatureIntroConfig>;
 }
 
 export interface PlayerColorConfig {
@@ -420,5 +488,125 @@ export interface ProfanityDataConfig {
 export interface CustomersDataConfig {
   spawner: CustomerSpawnerConfig;
   types: CustomerTypeConfig[];
+}
+
+export type ReviewMood = "happy" | "neutral" | "angry";
+
+export interface ReviewRecord {
+  author: string;
+  text: string;
+  stars: number;
+  mood: ReviewMood;
+  isCritic?: boolean;
+}
+
+export interface ReviewsDataConfig {
+  maxDailyReviews: number;
+  rating: {
+    reputationWeight: number;
+    satisfactionWeight: number;
+    recentDaysWindow: number;
+    defaultHappyRatio: number;
+    minTargetReputation: number;
+  };
+  templates: {
+    happy: string[];
+    neutral: string[];
+    angry: string[];
+    price_high: string[];
+    price_good: string[];
+    critic_happy: string[];
+    critic_angry: string[];
+  };
+}
+
+export type DailyGoalKind = "main" | "bonus";
+export type DailyGoalType =
+  | "serve_count"
+  | "serve_recipe"
+  | "happy_customers"
+  | "earn_revenue"
+  | "no_lost_customers"
+  | "clean_window"
+  | "serve_porcelain"
+  | "serve_pastry";
+
+export interface GoalTemplateConfig {
+  id: string;
+  type: DailyGoalType;
+  minLevel: number;
+  requiresPorcelain?: boolean;
+  requiresEquipment?: string;
+  minServedForNoLost?: number;
+  baseTarget: number;
+  targetPerLevel: number;
+  maxTarget: number;
+  baseRewardMoney: number;
+  rewardMoneyPerLevel: number;
+  rewardRep: number;
+  evaluateAtDayEnd: boolean;
+}
+
+export interface GoalsDataConfig {
+  decorRewardChance: number;
+  decorRewardPool: string[];
+  mainTemplates: GoalTemplateConfig[];
+  bonusTemplates: GoalTemplateConfig[];
+}
+
+export interface WeatherConfig {
+  id: "sunny" | "rainy" | "cold" | "hot";
+  nameKey: string;
+  descKey: string;
+  weight: number;
+  spawnRateMultiplier: number;
+  hotDrinkWeight: number;
+  coldDrinkWeight: number;
+}
+
+export interface DailyEventConfig {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  weight: number;
+  spawnRateMultiplier: number;
+  customerTypeWeights: Record<string, number>;
+  ingredientCostMultiplier: number;
+  tipBonusRate: number;
+  priceSensitivityBonus: number;
+}
+
+export interface EventsDataConfig {
+  eventSchedule: {
+    minDay: number;
+    cooldownDays: number;
+    triggerChance: number;
+  };
+  weathers: WeatherConfig[];
+  events: DailyEventConfig[];
+}
+
+export interface RegularCustomerRecord {
+  id: string;
+  name: string;
+  favoriteRecipeId: string;
+  loyaltyLevel: number;
+  happyVisits: number;
+  shirtColor: string;
+  hairColor: string;
+  accessory: string;
+}
+
+export interface RegularsDataConfig {
+  maxRegulars: number;
+  maxLoyalty: number;
+  visitsPerLoyaltyLevel: number;
+  tipBonusPerLevel: number;
+  patienceBonusPerLevel: number;
+  returningSpawnChance: number;
+  newRegularChance: number;
+  names: string[];
+  orderLines: string[];
+  thankLines: string[];
 }
 

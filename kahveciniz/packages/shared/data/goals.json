@@ -1,0 +1,108 @@
+{
+  "decorRewardChance": 0.25,
+  "decorRewardPool": ["potted_plant", "wall_poster", "table_flower"],
+  "mainTemplates": [
+    {
+      "id": "serve_count",
+      "type": "serve_count",
+      "minLevel": 1,
+      "baseTarget": 3,
+      "targetPerLevel": 1,
+      "maxTarget": 9,
+      "baseRewardMoney": 40,
+      "rewardMoneyPerLevel": 10,
+      "rewardRep": 1,
+      "evaluateAtDayEnd": false
+    },
+    {
+      "id": "serve_recipe",
+      "type": "serve_recipe",
+      "minLevel": 1,
+      "baseTarget": 2,
+      "targetPerLevel": 0.5,
+      "maxTarget": 5,
+      "baseRewardMoney": 45,
+      "rewardMoneyPerLevel": 10,
+      "rewardRep": 2,
+      "evaluateAtDayEnd": false
+    },
+    {
+      "id": "happy_customers",
+      "type": "happy_customers",
+      "minLevel": 1,
+      "baseTarget": 2,
+      "targetPerLevel": 0.5,
+      "maxTarget": 6,
+      "baseRewardMoney": 45,
+      "rewardMoneyPerLevel": 10,
+      "rewardRep": 2,
+      "evaluateAtDayEnd": false
+    },
+    {
+      "id": "earn_revenue",
+      "type": "earn_revenue",
+      "minLevel": 2,
+      "baseTarget": 140,
+      "targetPerLevel": 60,
+      "maxTarget": 550,
+      "baseRewardMoney": 50,
+      "rewardMoneyPerLevel": 12,
+      "rewardRep": 1,
+      "evaluateAtDayEnd": false
+    }
+  ],
+  "bonusTemplates": [
+    {
+      "id": "no_lost_customers",
+      "type": "no_lost_customers",
+      "minLevel": 1,
+      "baseTarget": 1,
+      "targetPerLevel": 0,
+      "maxTarget": 1,
+      "minServedForNoLost": 2,
+      "baseRewardMoney": 35,
+      "rewardMoneyPerLevel": 8,
+      "rewardRep": 2,
+      "evaluateAtDayEnd": true
+    },
+    {
+      "id": "clean_window",
+      "type": "clean_window",
+      "minLevel": 1,
+      "baseTarget": 1,
+      "targetPerLevel": 0,
+      "maxTarget": 1,
+      "baseRewardMoney": 30,
+      "rewardMoneyPerLevel": 6,
+      "rewardRep": 1,
+      "evaluateAtDayEnd": false
+    },
+    {
+      "id": "serve_porcelain",
+      "type": "serve_porcelain",
+      "minLevel": 3,
+      "requiresPorcelain": true,
+      "baseTarget": 2,
+      "targetPerLevel": 0.5,
+      "maxTarget": 4,
+      "baseRewardMoney": 40,
+      "rewardMoneyPerLevel": 8,
+      "rewardRep": 1,
+      "evaluateAtDayEnd": false
+    },
+    {
+      "id": "serve_pastry",
+      "type": "serve_pastry",
+      "minLevel": 6,
+      "requiresEquipment": "pastry_case",
+      "baseTarget": 2,
+      "targetPerLevel": 0.5,
+      "maxTarget": 4,
+      "baseRewardMoney": 45,
+      "rewardMoneyPerLevel": 10,
+      "rewardRep": 2,
+      "evaluateAtDayEnd": false
+    }
+  ]
+}
+

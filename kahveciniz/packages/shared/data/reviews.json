@@ -1,0 +1,50 @@
+{
+  "maxDailyReviews": 6,
+  "rating": {
+    "reputationWeight": 0.6,
+    "satisfactionWeight": 0.4,
+    "recentDaysWindow": 5,
+    "defaultHappyRatio": 0.65,
+    "minTargetReputation": 15
+  },
+  "templates": {
+    "happy": [
+      "{drink} şahaneydi, sıcacık ve taze geldi!",
+      "Hızlı servis, güler yüz ve harika bir {drink}.",
+      "Mahallenin en iyi {drink} adresi kesinlikle burası!",
+      "Kafenin atmosferi çok güzel, {drink} tam kıvamındaydı.",
+      "Hiç beklemeden {drink} aldım, yine geleceğim!"
+    ],
+    "neutral": [
+      "{drink} fena değildi, normal bir kahve molasıydı.",
+      "Biraz bekledim ama {drink} güzeldi.",
+      "Ortam sakin, {drink} idare eder.",
+      "Kötü değil ama servis biraz daha hızlı olabilir."
+    ],
+    "angry": [
+      "Çok bekledik, {drink} gelene kadar vaktim bitti!",
+      "Sırada ağaç oldum, bir daha zor gelirim.",
+      "Servis çok yavaştı, {drink} keyfim kaçtı.",
+      "Beklemekten sıkılıp çıktım, üzgünüm."
+    ],
+    "price_high": [
+      "{drink} güzeldi ama fiyatı biraz tuzlu geldi.",
+      "Bu {drink} için fiyat fazla yüksek, bütçemi zorladı.",
+      "Lezzet iyi fakat fiyatlar mahalle ortalamasının üstünde."
+    ],
+    "price_good": [
+      "Hem uygun fiyatlı hem de çok lezzetli bir {drink}!",
+      "Bu fiyata bu kalitede {drink} bulmak harika.",
+      "Cebimi yormadan mis gibi {drink} içtim, teşekkürler!"
+    ],
+    "critic_happy": [
+      "[Eleştirmen] {drink} dengeli, taze ve özenliydi. Kesinlikle tavsiye ederim!",
+      "[Eleştirmen] Servis temposu ve {drink} kalitesi beklentimin üstündeydi."
+    ],
+    "critic_angry": [
+      "[Eleştirmen] Servis gecikmesi ve organizasyon eksikliği {drink} deneyimini gölgeledi.",
+      "[Eleştirmen] Bekleme süresi kabul edilemezdi; kafenin toparlanması gerekiyor."
+    ]
+  }
+}
+

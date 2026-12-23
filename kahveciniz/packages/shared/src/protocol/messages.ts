@@ -3,8 +3,15 @@
  * İstemci yalnızca niyet (intent) gönderir; doğrulama sunucuda yapılır.
  */
 
-import type { MinigameGrade, MinigameType, ServingPreference, StaffRole } from "../types/data.js";
-import type { ToastKind } from "../types/game.js";
+import type {
+  DayStatsRecord,
+  MinigameGrade,
+  MinigameType,
+  ReviewRecord,
+  ServingPreference,
+  StaffRole,
+} from "../types/data.js";
+import type { ToastKind, WeatherId } from "../types/game.js";
 
 export const ClientMessage = {
   MOVE_PLAYER: "MOVE_PLAYER",
@@ -43,6 +50,10 @@ export const ClientMessage = {
   PICK_PASTRY: "PICK_PASTRY",
   DISCARD_STALE_PASTRY: "DISCARD_STALE_PASTRY",
   DISCARD_HELD: "DISCARD_HELD",
+  SET_RECIPE_PRICE: "SET_RECIPE_PRICE",
+  RESET_RECIPE_PRICES: "RESET_RECIPE_PRICES",
+  CLEAN_MESS: "CLEAN_MESS",
+  DEV_SET_STATE: "DEV_SET_STATE",
 } as const;
 
 export const ServerEvent = {
@@ -172,6 +183,27 @@ export interface DiscardStalePastryPayload {
   pastryId: string;
 }
 
+export interface SetRecipePricePayload {
+  recipeId: string;
+  multiplier: number;
+}
+
+export interface CleanMessPayload {
+  messId: string;
+}
+
+export interface DevSetStatePayload {
+  level?: number;
+  day?: number;
+  money?: number;
+  moneyDelta?: number;
+  reputation?: number;
+  reputationDelta?: number;
+  weatherId?: WeatherId;
+  activeEventId?: string;
+  endDayNow?: boolean;
+}
+
 export interface CollectBrewPayload {
   stationId: string;
 }
@@ -198,11 +230,16 @@ export interface DaySummaryEventPayload {
   revenue: number;
   tips: number;
   wages: number;
+  fixedExpenses: number;
+  unpaidExpensesDebt: number;
   wasteCount: number;
   wasteValue: number;
   servedCount: number;
   lostCount: number;
   reputationDelta: number;
+  stats: DayStatsRecord;
+  recentHistory: DayStatsRecord[];
+  reviews: ReviewRecord[];
 }
 
 export type BubbleKind = "speech" | "emoji";

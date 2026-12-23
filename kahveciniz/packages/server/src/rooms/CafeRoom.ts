@@ -14,7 +14,10 @@ import {
   MINIGAMES_DATA,
   PLAYER_IDENTITY_DATA,
   RECIPES_BY_ID,
+  REGULARS_DATA,
   ServerEvent,
+  clampPriceMultiplier,
+  describePriceImpactKey,
   tileToWorld,
   validatePlayerName,
   type BubbleEventPayload,
@@ -25,9 +28,11 @@ import {
   type BuyPorcelainTierPayload,
   type BuyRecipePayload,
   type BuySkillPayload,
+  type CleanMessPayload,
   type CollectBrewPayload,
   type CollectDirtyDishesPayload,
   type DaySummaryEventPayload,
+  type DevSetStatePayload,
   type DiscardStalePastryPayload,
   type FireStaffPayload,
   type HireStaffPayload,
@@ -42,6 +47,7 @@ import {
   type SetGameSpeedPayload,
   type SetMinigameActivePayload,
   type SetPausedPayload,
+  type SetRecipePricePayload,
   type SetRolePayload,
   type SetShopOpenPayload,
   type StartBrewPayload,
@@ -56,18 +62,24 @@ import {
   StationState,
   TableState,
 } from "../schema/CafeState.js";
+import { CleaningSystem } from "../systems/CleaningSystem.js";
 import { CustomerAISystem } from "../systems/CustomerAISystem.js";
 import { CustomerSpawner } from "../systems/CustomerSpawner.js";
 import { DecorSystem } from "../systems/DecorSystem.js";
 import { DishwareSystem } from "../systems/DishwareSystem.js";
 import { EconomySystem } from "../systems/EconomySystem.js";
+import { GoalSystem } from "../systems/GoalSystem.js";
 import { InventorySystem } from "../systems/InventorySystem.js";
 import { LevelSystem } from "../systems/LevelSystem.js";
 import { OrderSystem } from "../systems/OrderSystem.js";
 import { PastrySystem } from "../systems/PastrySystem.js";
 import { ProgressionSystem } from "../systems/ProgressionSystem.js";
+import { RegularSystem } from "../systems/RegularSystem.js";
+import { ReviewSystem } from "../systems/ReviewSystem.js";
 import { saveSystem } from "../systems/SaveSystem.js";
 import { StaffSystem } from "../systems/StaffSystem.js";
+import { StatsSystem } from "../systems/StatsSystem.js";
+import { WeatherEventSystem } from "../systems/WeatherEventSystem.js";
 import { allocateRoomCode, releaseRoomCode } from "../utils/roomCode.js";
 
 /**
@@ -86,6 +98,12 @@ export class CafeRoom extends Room<CafeState> {
   private readonly spawner = new CustomerSpawner();
   private readonly customerAI = new CustomerAISystem();
   private readonly staff = new StaffSystem();
+  private readonly stats = new StatsSystem();
+  private readonly reviews = new ReviewSystem();
+  private readonly goals = new GoalSystem();
+  private readonly weatherEvents = new WeatherEventSystem();
+  private readonly regulars = new RegularSystem();
+  private readonly cleaning = new CleaningSystem();
   private readonly shopOpenSessions = new Set<string>();
   private readonly manualPauseSessions = new Set<string>();
   private readonly activeMinigameSessions = new Set<string>();
@@ -124,9 +142,13 @@ export class CafeRoom extends Room<CafeState> {
         saveSystem.validateClientSave(options.clientSaveData);
       if (saved) {
         saveSystem.applySave(this.state, saved);
+        this.stats.loadHistory(this.state, saved.dayHistory);
+        this.regulars.loadRegulars(saved.regulars);
       }
     }
     this.levels.applyUnlocksUpToLevel(this.state, this.state.level, this.dishware);
+    this.goals.generateForNewDay(this.state);
+    this.weatherEvents.rollForNewDay(this.state);
 
     this.registerMessageHandlers();
 
@@ -443,6 +465,11 @@ export class CafeRoom extends Room<CafeState> {
         this.economy,
         this.decor.getTotalTipBonus(this.state),
         this.dishware,
+        this.stats,
+        this.reviews,
+        this.goals,
+        this.weatherEvents,
+        this.regulars,
       );
       if (!result.ok) {
         if (result.errorKey === "toast.wrongDrinkPenalty") {
@@ -471,8 +498,9 @@ export class CafeRoom extends Room<CafeState> {
         });
         this.sendToast(client, "toast.preferenceMismatch", "warning");
       } else {
-        const thankPool =
-          patienceRatio >= ECONOMY_DATA.tip.highPatienceThreshold
+        const thankPool = customer.regularId
+          ? REGULARS_DATA.thankLines
+          : patienceRatio >= ECONOMY_DATA.tip.highPatienceThreshold
             ? BUBBLES_DATA.thankLines.happy
             : BUBBLES_DATA.thankLines.neutral;
         const thankLine =
@@ -500,6 +528,8 @@ export class CafeRoom extends Room<CafeState> {
         return;
       }
       const repDelta = this.economy.recordWindowCleaned(this.state);
+      this.goals.onWindowCleaned(this.state, this.economy);
+      this.flushGoalNotices();
       this.broadcastToast("toast.windowCleaned", "success", { rep: repDelta });
     });
 
@@ -627,7 +657,8 @@ export class CafeRoom extends Room<CafeState> {
       if (!payload?.ingredientId) {
         return;
       }
-      const result = this.inventory.buyPack(this.state, payload.ingredientId);
+      const costMult = this.weatherEvents.getIngredientCostMultiplier(this.state);
+      const result = this.inventory.buyPack(this.state, payload.ingredientId, costMult);
       if (!result.ok) {
         this.sendToast(client, result.errorKey, "warning");
         return;
@@ -1032,13 +1063,137 @@ export class CafeRoom extends Room<CafeState> {
       });
     });
 
+    // N2b: Fiyat belirleme (L2'de açılır, çok oyunculuda sadece oda sahibi değiştirebilir)
+    this.onMessage<SetRecipePricePayload>(ClientMessage.SET_RECIPE_PRICE, (client, payload) => {
+      if (!payload?.recipeId || typeof payload.multiplier !== "number") return;
+      if (this.state.level < ECONOMY_DATA.pricing.unlockLevel) {
+        this.sendToast(client, "toast.pricingLocked", "warning", {
+          level: ECONOMY_DATA.pricing.unlockLevel,
+        });
+        return;
+      }
+      if (this.state.players.size > 1 && this.state.hostSessionId !== client.sessionId) {
+        this.sendToast(client, "toast.hostOnlyPricing", "warning");
+        return;
+      }
+      if (!this.state.unlockedRecipes.includes(payload.recipeId) || !RECIPES_BY_ID[payload.recipeId]) {
+        return;
+      }
+      const clamped = clampPriceMultiplier(payload.multiplier);
+      if (Math.abs(clamped - 1) < 0.001) {
+        this.state.priceMultipliers.delete(payload.recipeId);
+      } else {
+        this.state.priceMultipliers.set(payload.recipeId, clamped);
+      }
+    });
+
+    this.onMessage(ClientMessage.RESET_RECIPE_PRICES, (client) => {
+      if (this.state.level < ECONOMY_DATA.pricing.unlockLevel) {
+        this.sendToast(client, "toast.pricingLocked", "warning", {
+          level: ECONOMY_DATA.pricing.unlockLevel,
+        });
+        return;
+      }
+      if (this.state.players.size > 1 && this.state.hostSessionId !== client.sessionId) {
+        this.sendToast(client, "toast.hostOnlyPricing", "warning");
+        return;
+      }
+      this.state.priceMultipliers.clear();
+      this.broadcastToast("toast.pricesReset", "info");
+    });
+
+    // N2g: Kırıntı/dökülme temizleme (L3+, çırak yoksa oyuncu veya bulaşıkçı rolü temizler)
+    this.onMessage<CleanMessPayload>(ClientMessage.CLEAN_MESS, (client, payload) => {
+      if (this.state.phase !== "open" || !payload?.messId) return;
+      if (this.cleaning.cleanMess(this.state, payload.messId)) {
+        this.sendToast(client, "toast.messCleaned", "success");
+      }
+    });
+
+    // N2-Dev: Geliştirici paneli mesajı sadece development ortamında aktiftir; production'da tamamen kapalıdır.
+    if (process.env.NODE_ENV !== "production") {
+      const VALID_WEATHERS = new Set(["sunny", "rainy", "cold", "hot"]);
+      const VALID_EVENTS = new Set([
+        "",
+        "school_rush",
+        "rush_hour",
+        "delivery_delay",
+        "neighborhood_discount",
+        "coffee_festival",
+      ]);
+
+      this.onMessage<DevSetStatePayload>(ClientMessage.DEV_SET_STATE, (client, payload) => {
+        if (!payload || typeof payload !== "object") return;
+
+        if (typeof payload.level === "number" && Number.isFinite(payload.level)) {
+          const targetLvl = Math.max(1, Math.min(8, Math.round(payload.level)));
+          this.state.level = targetLvl;
+          this.state.completedDays = Math.max(this.state.completedDays, targetLvl - 1);
+          this.levels.applyUnlocksUpToLevel(this.state, targetLvl, this.dishware);
+        }
+
+        if (typeof payload.day === "number" && Number.isFinite(payload.day)) {
+          this.state.day = Math.max(1, Math.min(999, Math.round(payload.day)));
+        }
+
+        if (typeof payload.money === "number" && Number.isFinite(payload.money)) {
+          this.state.money = Math.max(
+            ECONOMY_DATA.softFail.debtLimit,
+            Math.min(999999, Math.round(payload.money)),
+          );
+        } else if (typeof payload.moneyDelta === "number" && Number.isFinite(payload.moneyDelta)) {
+          this.state.money = Math.max(
+            ECONOMY_DATA.softFail.debtLimit,
+            Math.min(999999, Math.round(this.state.money + payload.moneyDelta)),
+          );
+        }
+
+        if (typeof payload.reputation === "number" && Number.isFinite(payload.reputation)) {
+          this.state.reputation = Math.max(
+            ECONOMY_DATA.reputation.minReputation,
+            Math.min(ECONOMY_DATA.reputation.maxReputation, Math.round(payload.reputation)),
+          );
+        } else if (
+          typeof payload.reputationDelta === "number" &&
+          Number.isFinite(payload.reputationDelta)
+        ) {
+          this.state.reputation = Math.max(
+            ECONOMY_DATA.reputation.minReputation,
+            Math.min(
+              ECONOMY_DATA.reputation.maxReputation,
+              Math.round(this.state.reputation + payload.reputationDelta),
+            ),
+          );
+        }
+
+        if (typeof payload.weatherId === "string" && VALID_WEATHERS.has(payload.weatherId)) {
+          this.state.weatherId = payload.weatherId;
+        }
+
+        if (typeof payload.activeEventId === "string" && VALID_EVENTS.has(payload.activeEventId)) {
+          this.state.activeEventId = payload.activeEventId;
+        }
+
+        if (payload.endDayNow === true && this.state.phase === "open") {
+          this.state.dayTimeRemaining = 0.05;
+        }
+
+        this.sendToast(client, "dev.applied", "info");
+      });
+    }
+
     this.onMessage(ClientMessage.SAVE_GAME, (client) => {
       const now = Date.now();
       if (now - this.lastSaveAtMs < 3000) {
         return;
       }
       this.lastSaveAtMs = now;
-      const snap = saveSystem.saveState(this.state, this.saveSlotId);
+      const snap = saveSystem.saveState(
+        this.state,
+        this.saveSlotId,
+        this.stats.getHistory(),
+        this.regulars.exportRegulars(),
+      );
       if (snap) {
         this.broadcast(ServerEvent.SAVE_SNAPSHOT, snap);
         this.broadcastToast("toast.gameSaved", "success", { day: this.state.day });
@@ -1052,6 +1207,11 @@ export class CafeRoom extends Room<CafeState> {
         return;
       }
       this.progression.startNextDay(this.state, this.economy);
+      this.stats.resetDaily(this.state);
+      this.reviews.resetDaily(this.state);
+      this.goals.generateForNewDay(this.state);
+      this.weatherEvents.rollForNewDay(this.state);
+      this.cleaning.resetForNewDay(this.state);
       this.state.recoveryClaimedToday = false;
       this.dishware.resetForNewDay(this.state);
       this.pastry.agePastriesOnNewDay(this.state);
@@ -1081,12 +1241,17 @@ export class CafeRoom extends Room<CafeState> {
     this.dishware.tickSink(this.state, simDt);
 
     // Müşteri oluşturma ve state machine
-    this.spawner.update(
+    const arrivalToasts = this.spawner.update(
       this.state,
       this.progression,
       simDt,
       this.decor.getTotalPatienceBonusSec(this.state),
+      this.weatherEvents,
+      this.regulars,
     );
+    for (const toastKey of arrivalToasts) {
+      this.broadcastToast(toastKey, "info");
+    }
     const patienceMultiplier =
       this.activeMinigameSessions.size > 0 ? MINIGAMES_DATA.patienceSlowFactor : 1;
     const aiTick = this.customerAI.update(
@@ -1096,11 +1261,24 @@ export class CafeRoom extends Room<CafeState> {
       this.orders,
       this.dishware,
       patienceMultiplier,
+      this.cleaning,
     );
+    const dirtyRepDelta = this.cleaning.update(this.state, simDt, this.economy);
+    if (dirtyRepDelta < 0) {
+      this.broadcastToast("toast.dirtyRepPenalty", "warning", { rep: dirtyRepDelta });
+    }
     for (const bubble of aiTick.bubbles) {
       this.broadcastBubble(bubble);
     }
     for (const ev of aiTick.angryEvents) {
+      this.reviews.recordReview(this.state, {
+        customerTypeId: ev.customerTypeId,
+        recipeId: ev.recipeId,
+        mood: "angry",
+        priceMultiplier: this.state.priceMultipliers.get(ev.recipeId) ?? 1,
+        authorName: ev.authorName,
+        isCritic: ev.customerTypeId === "critic",
+      });
       this.broadcastToast("toast.customerAngry", "error", {
         rep: ev.reputationDelta,
       });
@@ -1117,7 +1295,13 @@ export class CafeRoom extends Room<CafeState> {
       this.economy,
       this.decor,
       this.dishware,
+      this.stats,
+      this.reviews,
+      this.goals,
+      this.weatherEvents,
+      this.regulars,
     );
+    this.flushGoalNotices();
     for (const m of mistakes) {
       this.broadcastToast("toast.staffMistake", "warning", { name: m.nameKey });
     }
@@ -1169,9 +1353,35 @@ export class CafeRoom extends Room<CafeState> {
     for (const unpaidNameKey of wageRes.unpaidNames) {
       this.broadcastToast("toast.staffUnpaid", "warning", { name: unpaidNameKey });
     }
+    const fixedRes = this.cleaning.settleDailyFixedExpenses(this.state);
+    if (fixedRes.deferredNow > 0) {
+      this.broadcastToast("toast.expenseDeferred", "warning", { amount: fixedRes.deferredNow });
+    } else if (fixedRes.repaidOldDebt > 0) {
+      this.broadcastToast("toast.debtRepaid", "info", { amount: fixedRes.repaidOldDebt });
+    }
+    this.goals.onDayEnd(this.state, this.economy);
+    this.flushGoalNotices();
     const levelRes = this.levels.evaluateDayEndLevelUp(this.state, this.dishware);
+    let priceSum = 0;
+    let priceCount = 0;
+    for (const recId of this.state.unlockedRecipes) {
+      if (typeof recId !== "string") continue;
+      priceSum += this.state.priceMultipliers.get(recId) ?? 1;
+      priceCount += 1;
+    }
+    const avgPriceMult = priceCount > 0 ? priceSum / priceCount : 1;
+    const priceImpactSummary =
+      this.state.level >= ECONOMY_DATA.pricing.unlockLevel
+        ? describePriceImpactKey(avgPriceMult)
+        : undefined;
+
+    const dayStats = this.stats.finalizeDay(this.state, wageRes.paid, priceImpactSummary);
+    const fullHistory = this.stats.getHistory();
+    const regularList = this.regulars.exportRegulars();
     // Gün sonunda otomatik kayıt (sunucu diski + istemci localStorage yedeği)
-    const snap = saveSystem.saveState(this.state, this.saveSlotId) ?? saveSystem.buildSnapshot(this.state);
+    const snap =
+      saveSystem.saveState(this.state, this.saveSlotId, fullHistory, regularList) ??
+      saveSystem.buildSnapshot(this.state, fullHistory, regularList);
     this.broadcast(ServerEvent.SAVE_SNAPSHOT, snap);
 
     const summary: DaySummaryEventPayload = {
@@ -1186,11 +1396,16 @@ export class CafeRoom extends Room<CafeState> {
       revenue: this.state.dailyRevenue,
       tips: this.state.dailyTips,
       wages: wageRes.paid,
+      fixedExpenses: fixedRes.fixedTotal,
+      unpaidExpensesDebt: this.state.unpaidExpensesDebt,
       wasteCount: this.state.dailyWasteCount,
       wasteValue: this.state.dailyWasteValue,
       servedCount: this.state.dailyServed,
       lostCount: this.state.dailyLost,
       reputationDelta: this.state.dailyReputationDelta,
+      stats: dayStats,
+      recentHistory: this.stats.getRecentHistory(7),
+      reviews: this.reviews.exportDaily(this.state),
     };
     this.broadcast(ServerEvent.DAY_SUMMARY, summary);
   }
@@ -1232,6 +1447,23 @@ export class CafeRoom extends Room<CafeState> {
   ): void {
     const payload: ToastEventPayload = { textKey, kind, params };
     this.broadcast(ServerEvent.TOAST, payload);
+  }
+
+  private flushGoalNotices(): void {
+    for (const notice of this.goals.drainNotices()) {
+      if (notice.rewardDecorNameKey) {
+        this.broadcastToast("toast.goalCompletedDecor", "success", {
+          money: notice.rewardMoney,
+          rep: notice.rewardRep,
+          decor: notice.rewardDecorNameKey,
+        });
+      } else {
+        this.broadcastToast("toast.goalCompleted", "success", {
+          money: notice.rewardMoney,
+          rep: notice.rewardRep,
+        });
+      }
+    }
   }
 
   private broadcastBubble(payload: BubbleEventPayload): void {

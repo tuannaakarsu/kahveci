@@ -15,6 +15,10 @@ import viewLayoutJson from "../data/viewLayout.json" with { type: "json" };
 import tutorialJson from "../data/tutorial.json" with { type: "json" };
 import playerIdentityJson from "../data/playerIdentity.json" with { type: "json" };
 import profanityJson from "../data/profanity.json" with { type: "json" };
+import reviewsJson from "../data/reviews.json" with { type: "json" };
+import goalsJson from "../data/goals.json" with { type: "json" };
+import eventsJson from "../data/events.json" with { type: "json" };
+import regularsJson from "../data/regulars.json" with { type: "json" };
 import type {
   BubblesDataConfig,
   CustomersDataConfig,
@@ -23,7 +27,9 @@ import type {
   DishwareTierConfig,
   EconomyConfig,
   EquipmentConfig,
+  EventsDataConfig,
   ExpansionConfig,
+  GoalsDataConfig,
   IngredientsDataConfig,
   LevelConfig,
   MinigamesDataConfig,
@@ -34,6 +40,8 @@ import type {
   PlayerIdentityDataConfig,
   ProfanityDataConfig,
   RecipeConfig,
+  RegularsDataConfig,
+  ReviewsDataConfig,
   StaffDataConfig,
   StaffProfileConfig,
   TutorialDataConfig,
@@ -58,6 +66,10 @@ export const TUTORIAL_DATA: TutorialDataConfig = tutorialJson as TutorialDataCon
 export const PLAYER_IDENTITY_DATA: PlayerIdentityDataConfig =
   playerIdentityJson as PlayerIdentityDataConfig;
 export const PROFANITY_DATA: ProfanityDataConfig = profanityJson as ProfanityDataConfig;
+export const REVIEWS_DATA: ReviewsDataConfig = reviewsJson as ReviewsDataConfig;
+export const GOALS_DATA: GoalsDataConfig = goalsJson as GoalsDataConfig;
+export const EVENTS_DATA: EventsDataConfig = eventsJson as EventsDataConfig;
+export const REGULARS_DATA: RegularsDataConfig = regularsJson as RegularsDataConfig;
 
 export const EQUIPMENT_BY_ID: Record<string, EquipmentConfig> = Object.fromEntries(
   EQUIPMENT_DATA.map((item) => [item.id, item]),
@@ -105,5 +117,13 @@ export const PASTRY_SOURCES_BY_ID: Record<string, PastrySupplySourceConfig> = Ob
 
 export const LEVELS_BY_NUMBER: Record<number, LevelConfig> = Object.fromEntries(
   LEVELS_DATA.map((item) => [item.level, item]),
+);
+
+export const WEATHERS_BY_ID = Object.fromEntries(
+  EVENTS_DATA.weathers.map((item) => [item.id, item]),
+);
+
+export const DAILY_EVENTS_BY_ID = Object.fromEntries(
+  EVENTS_DATA.events.map((item) => [item.id, item]),
 );
 

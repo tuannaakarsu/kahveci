@@ -3,17 +3,22 @@ import {
   CUSTOMER_TYPES_BY_ID,
   CUSTOMERS_DATA,
   ECONOMY_DATA,
+  REGULARS_DATA,
   t,
   tileToWorld,
   type BubbleEventPayload,
 } from "@kahveciniz/shared";
 import type { CafeState, CustomerState } from "../schema/CafeState.js";
+import type { CleaningSystem } from "./CleaningSystem.js";
 import type { DishwareSystem } from "./DishwareSystem.js";
 import type { EconomySystem } from "./EconomySystem.js";
 import type { OrderSystem } from "./OrderSystem.js";
 
 export interface CustomerAngryEvent {
   customerId: string;
+  customerTypeId: string;
+  recipeId: string;
+  authorName?: string;
   reputationDelta: number;
 }
 
@@ -46,6 +51,7 @@ export class CustomerAISystem {
     orderSystem: OrderSystem,
     dishware?: DishwareSystem,
     patienceMultiplier = 1,
+    cleaning?: CleaningSystem,
   ): CustomerTickResult {
     const angryEvents: CustomerAngryEvent[] = [];
     const bubbles: BubbleEventPayload[] = [];
@@ -111,11 +117,30 @@ export class CustomerAISystem {
 
           if (customer.patience <= 0) {
             orderSystem.removeOrderForCustomer(state, customer.id);
-            const repDelta = economy.recordLostCustomer(state);
+            let repDelta = economy.recordLostCustomer(state);
+            // N2f: Eleştirmen kızgın ayrılırsa ekstra itibar cezası (tek ziyaret tavanı: -maxReputationDelta, örn. -4)
+            const typeCfg = CUSTOMER_TYPES_BY_ID[customer.typeId];
+            if (typeCfg?.reputationMultiplier && typeCfg.reputationMultiplier > 1) {
+              const cap = typeCfg.maxReputationDelta ?? 4;
+              const targetTotal = -Math.min(
+                cap,
+                Math.round(Math.abs(ECONOMY_DATA.reputation.angryLoss) * typeCfg.reputationMultiplier),
+              );
+              const extraDelta = targetTotal - repDelta;
+              if (extraDelta < 0) {
+                repDelta += economy.grantBonusReputation(state, extraDelta);
+              }
+            }
             customer.state = "leaving";
             customer.targetX = door.x;
             customer.targetY = door.y + 12;
-            angryEvents.push({ customerId: customer.id, reputationDelta: repDelta });
+            angryEvents.push({
+              customerId: customer.id,
+              customerTypeId: customer.typeId,
+              recipeId: customer.desiredRecipeId,
+              authorName: customer.displayName || undefined,
+              reputationDelta: repDelta,
+            });
             bubbles.push({
               customerId: customer.id,
               text: this.pickRandom(BUBBLES_DATA.angryLines) ?? "😡",
@@ -140,6 +165,7 @@ export class CustomerAISystem {
               dishware.leaveDirtyAtTable(state, customer.seatTableId);
               customer.usedPorcelain = false;
             }
+            cleaning?.maybeSpawnTableCrumb(state);
             orderSystem.releaseSeat(state, customer);
             customer.state = "leaving";
             customer.targetX = door.x;
@@ -191,7 +217,9 @@ export class CustomerAISystem {
       return;
     }
     flags.orderBubbleSent = true;
-    const lines = BUBBLES_DATA.orderLines[customer.typeId] ?? BUBBLES_DATA.orderLines.regular ?? [];
+    const lines = customer.regularId
+      ? REGULARS_DATA.orderLines
+      : (BUBBLES_DATA.orderLines[customer.typeId] ?? BUBBLES_DATA.orderLines.regular ?? []);
     const template = this.pickRandom(lines) ?? "Bir {recipe} alabilir miyim?";
     const recipeName = t(`recipe.${customer.desiredRecipeId}`);
     const baseText = template.replace("{recipe}", recipeName);

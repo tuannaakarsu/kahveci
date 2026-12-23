@@ -1,0 +1,53 @@
+{
+  "maxRegulars": 12,
+  "maxLoyalty": 5,
+  "visitsPerLoyaltyLevel": 2,
+  "tipBonusPerLevel": 0.04,
+  "patienceBonusPerLevel": 0.03,
+  "returningSpawnChance": 0.28,
+  "newRegularChance": 0.16,
+  "names": [
+    "Selim Bey",
+    "Deniz Hanım",
+    "Kaan Abi",
+    "Defne",
+    "Mert Hoca",
+    "Zeynep Abla",
+    "Tarık Amca",
+    "Ece",
+    "Bora",
+    "Seda Hanım",
+    "Cemil Usta",
+    "İpek",
+    "Orhan Bey",
+    "Melis",
+    "Sinan",
+    "Gül Teyze",
+    "Arda",
+    "Nilüfer",
+    "Hakan Abi",
+    "Ceren",
+    "Levent Bey",
+    "Derya",
+    "Ozan",
+    "Pınar",
+    "Faruk Amca",
+    "Aylin",
+    "Volkan",
+    "Tuğçe",
+    "Emre",
+    "Nalan Hanım"
+  ],
+  "orderLines": [
+    "Selam! Her zamankinden, bir {recipe} alayım.",
+    "Günaydın! Yine bir {recipe} rica edeceğim.",
+    "Uğramadan geçemedim, bir {recipe} lütfen!",
+    "Bugün de favorim olan {recipe} istiyorum."
+  ],
+  "thankLines": [
+    "Her zamanki gibi şahane, eline sağlık!",
+    "Buraya bayılıyorum, teşekkürler!",
+    "Tam kıvamında, görüşürüz!"
+  ]
+}
+

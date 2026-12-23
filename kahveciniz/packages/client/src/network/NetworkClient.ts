@@ -11,11 +11,13 @@ import {
   type BuyRecipePayload,
   type BuySkillPayload,
   type CafeSaveData,
+  type CleanMessPayload,
   type CollectBrewPayload,
   type CollectDirtyDishesPayload,
   type CustomerBehaviorState,
   type DayPhase,
   type DaySummaryEventPayload,
+  type DevSetStatePayload,
   type DiscardStalePastryPayload,
   type FireStaffPayload,
   type HireStaffPayload,
@@ -34,6 +36,7 @@ import {
   type SetGameSpeedPayload,
   type SetMinigameActivePayload,
   type SetPausedPayload,
+  type SetRecipePricePayload,
   type SetRolePayload,
   type SetShopOpenPayload,
   type StaffRole,
@@ -43,6 +46,7 @@ import {
   type ToastEventPayload,
   type UnlockPastrySourcePayload,
   type UpdateProfilePayload,
+  type WeatherId,
 } from "@kahveciniz/shared";
 import { profileStore } from "../systems/ProfileStore.js";
 
@@ -96,6 +100,10 @@ export interface SyncedCustomer {
   wantedServingPreference: ServingPreference;
   expressedPreference: boolean;
   servingPreference: ServingPreference;
+  regularId: string;
+  displayName: string;
+  loyaltyLevel: number;
+  isSpecial: boolean;
 }
 
 export interface SyncedStation {
@@ -139,6 +147,53 @@ export interface SyncedPastrySlot {
   staleCount: number;
 }
 
+export interface SyncedDayHistoryEntry {
+  day: number;
+  revenue: number;
+  tips: number;
+  expenses: number;
+  wages: number;
+  netProfit: number;
+  topSellerRecipeId: string;
+  topSellerCount: number;
+  happyCount: number;
+  neutralCount: number;
+  angryCount: number;
+  lostCount: number;
+  avgWaitTimeSec: number;
+  wasteCount: number;
+  wasteValue: number;
+  priceImpactSummary: string;
+}
+
+export interface SyncedReviewEntry {
+  author: string;
+  text: string;
+  stars: number;
+  mood: string;
+  isCritic: boolean;
+}
+
+export interface SyncedDailyGoal {
+  id: string;
+  kind: string;
+  type: string;
+  recipeId: string;
+  target: number;
+  progress: number;
+  completed: boolean;
+  rewardMoney: number;
+  rewardRep: number;
+  rewardDecorId: string;
+  evaluateAtDayEnd: boolean;
+}
+
+export interface SyncedMessSpot {
+  id: string;
+  kind: string;
+  slotIndex: number;
+}
+
 export interface SyncedCafeState {
   roomCode: string;
   hostSessionId: string;
@@ -156,14 +211,25 @@ export interface SyncedCafeState {
   gameSpeed: number;
   windowCleanedToday: boolean;
   recoveryClaimedToday: boolean;
+  weatherId: WeatherId;
+  activeEventId: string;
   dailyRevenue: number;
   dailyTips: number;
   dailyWages: number;
+  dailyExpenses: number;
+  dailyFixedExpenses: number;
+  unpaidExpensesDebt: number;
   dailyWasteCount: number;
   dailyWasteValue: number;
   dailyServed: number;
   dailyLost: number;
+  dailyHappyCount: number;
+  dailyNeutralCount: number;
+  dailyAngryCount: number;
   dailyReputationDelta: number;
+  dayHistory: Iterable<SyncedDayHistoryEntry>;
+  dailyReviews: Iterable<SyncedReviewEntry>;
+  dailyGoals: Iterable<SyncedDailyGoal>;
   players: Map<string, SyncedPlayer>;
   staff: Map<string, SyncedStaff>;
   customers: Map<string, SyncedCustomer>;
@@ -187,6 +253,8 @@ export interface SyncedCafeState {
   sinkWashing: boolean;
   pastryDisplay: Map<string, SyncedPastrySlot>;
   unlockedPastrySources: Iterable<string>;
+  priceMultipliers: Map<string, number>;
+  messSpots: Map<string, SyncedMessSpot>;
 }
 
 type ToastListener = (payload: ToastEventPayload) => void;
@@ -627,6 +695,27 @@ export class NetworkClient {
 
   public sendDiscardHeld(): void {
     this.room?.send(ClientMessage.DISCARD_HELD, {});
+  }
+
+  public sendSetRecipePrice(recipeId: string, multiplier: number): void {
+    const payload: SetRecipePricePayload = { recipeId, multiplier };
+    this.room?.send(ClientMessage.SET_RECIPE_PRICE, payload);
+  }
+
+  public sendResetRecipePrices(): void {
+    this.room?.send(ClientMessage.RESET_RECIPE_PRICES, {});
+  }
+
+  public sendCleanMess(messId: string): void {
+    const payload: CleanMessPayload = { messId };
+    this.room?.send(ClientMessage.CLEAN_MESS, payload);
+  }
+
+  public sendDevSetState(payload: DevSetStatePayload): void {
+    if (!import.meta.env.DEV) {
+      return;
+    }
+    this.room?.send(ClientMessage.DEV_SET_STATE, payload);
   }
 }
 

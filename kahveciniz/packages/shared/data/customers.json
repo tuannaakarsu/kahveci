@@ -28,6 +28,7 @@
       "accessory": "none",
       "hairColor": "#4A3525",
       "impatientEmoji": "😒",
+      "priceSensitivity": 1.0,
       "defaultServingPreference": "cup",
       "expressPreferenceChance": 0.45
     },
@@ -45,6 +46,7 @@
       "accessory": "headphones",
       "hairColor": "#2B2D42",
       "impatientEmoji": "🙄",
+      "priceSensitivity": 1.35,
       "defaultServingPreference": "cup",
       "expressPreferenceChance": 0.35
     },
@@ -62,6 +64,7 @@
       "accessory": "glasses",
       "hairColor": "#E5E7EB",
       "impatientEmoji": "☕",
+      "priceSensitivity": 0.85,
       "defaultServingPreference": "porcelain",
       "expressPreferenceChance": 0.7
     },
@@ -79,6 +82,7 @@
       "accessory": "laptop",
       "hairColor": "#3D2B1F",
       "impatientEmoji": "🙄",
+      "priceSensitivity": 1.2,
       "defaultServingPreference": "porcelain",
       "expressPreferenceChance": 0.55
     },
@@ -96,8 +100,55 @@
       "accessory": "briefcase",
       "hairColor": "#1F2937",
       "impatientEmoji": "😡",
+      "priceSensitivity": 0.6,
       "defaultServingPreference": "cup",
       "expressPreferenceChance": 0.65
+    },
+    {
+      "id": "critic",
+      "nameKey": "customer.critic",
+      "enabled": true,
+      "spawnWeight": 1,
+      "special": true,
+      "minLevel": 3,
+      "maxPerDay": 1,
+      "specialSpawnChance": 0.06,
+      "reputationMultiplier": 2.5,
+      "maxReputationDelta": 4,
+      "patienceSec": 32,
+      "drinkDurationSec": 12,
+      "tipMultiplier": 1.3,
+      "groupSizeMin": 1,
+      "groupSizeMax": 1,
+      "shirtPalette": ["#4A1D3D", "#2B2D42"],
+      "accessory": "notebook",
+      "hairColor": "#1F2937",
+      "impatientEmoji": "📝",
+      "priceSensitivity": 0.75,
+      "defaultServingPreference": "porcelain",
+      "expressPreferenceChance": 0.85
+    },
+    {
+      "id": "vip",
+      "nameKey": "customer.vip",
+      "enabled": true,
+      "spawnWeight": 1,
+      "special": true,
+      "minLevel": 4,
+      "maxPerDay": 1,
+      "specialSpawnChance": 0.07,
+      "patienceSec": 22,
+      "drinkDurationSec": 8,
+      "tipMultiplier": 2.6,
+      "groupSizeMin": 1,
+      "groupSizeMax": 1,
+      "shirtPalette": ["#7C2D12", "#1E3A5F", "#4C1D95"],
+      "accessory": "crown",
+      "hairColor": "#111827",
+      "impatientEmoji": "😤",
+      "priceSensitivity": 0.5,
+      "defaultServingPreference": "porcelain",
+      "expressPreferenceChance": 0.8
     }
   ]
 }

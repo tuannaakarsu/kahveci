@@ -1,21 +1,28 @@
 import Phaser from "phaser";
 import {
+  DAILY_EVENTS_BY_ID,
+  DECOR_BY_ID,
   ECONOMY_DATA,
   INGREDIENTS_DATA,
   LEVELS_DATA,
+  WEATHERS_BY_ID,
+  computeCafeStars,
   t,
   type DaySummaryEventPayload,
+  type ReviewMood,
   type ToastEventPayload,
 } from "@kahveciniz/shared";
 import {
   networkClient,
   type ConnectionStatusEvent,
+  type SyncedDailyGoal,
 } from "../network/NetworkClient.js";
 import { settingsStore } from "../systems/SettingsStore.js";
 import { soundSystem } from "../systems/SoundSystem.js";
 import { tutorialManager, type TutorialPrompt } from "../systems/TutorialManager.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
 import { getViewportMetrics } from "../theme/viewport.js";
+import { DaySummaryModal } from "../ui/DaySummaryModal.js";
 import { SettingsModal } from "../ui/SettingsModal.js";
 import { ShopModal } from "../ui/ShopModal.js";
 import { createRoundedButton } from "../ui/uiPrimitives.js";
@@ -38,8 +45,20 @@ export class HUDScene extends Phaser.Scene {
   private backOrderStrip!: Phaser.GameObjects.Container;
   private backOrderStripBg!: Phaser.GameObjects.Graphics;
   private backOrderStripText!: Phaser.GameObjects.Text;
+  private goalStripContainer!: Phaser.GameObjects.Container;
+  private goalStripBg!: Phaser.GameObjects.Graphics;
+  private goalStripText!: Phaser.GameObjects.Text;
+  private goalDetailOpen = false;
+  private goalDetailElements: Phaser.GameObjects.GameObject[] = [];
+  private lastGoalFingerprint = "";
+  private morningCardElements: Phaser.GameObjects.GameObject[] = [];
+  private morningCardTimer = 0;
+  private lastMorningBannerKey = "";
   private shopModal!: ShopModal;
   private settingsModal!: SettingsModal;
+  private daySummaryModal!: DaySummaryModal;
+  private devPanelModal: { isOpen: () => boolean; open: () => void; close: () => void } | null =
+    null;
   private pauseBtnContainer!: Phaser.GameObjects.Container;
   private pauseBtnLabel!: Phaser.GameObjects.Text;
   private speedBtnContainer!: Phaser.GameObjects.Container;
@@ -47,6 +66,7 @@ export class HUDScene extends Phaser.Scene {
   private speedBtnLabel!: Phaser.GameObjects.Text;
   private hardTimesBtn!: Phaser.GameObjects.Container;
   private lastRenderedSpeed = 1;
+  private lastSummaryPhase: "open" | "summary" = "open";
   private unsubSettings: (() => void) | null = null;
 
   private toastContainer!: Phaser.GameObjects.Container;
@@ -54,7 +74,6 @@ export class HUDScene extends Phaser.Scene {
   private toastText!: Phaser.GameObjects.Text;
   private toastTimer = 0;
 
-  private summaryElements: Phaser.GameObjects.GameObject[] = [];
   private connectionElements: Phaser.GameObjects.GameObject[] = [];
   private tutorialElements: Phaser.GameObjects.GameObject[] = [];
   private lastTutorialKey = "";
@@ -328,6 +347,68 @@ export class HUDScene extends Phaser.Scene {
       networkClient.sendSetGameSpeed(st.gameSpeed === 2 ? 1 : 2);
     });
 
+    // N2a: Kompakt geçmiş istatistik/grafik butonu (44px dokunmatik alan)
+    const statsBtn = this.add.container(insetX + 558, insetY + 68).setDepth(22);
+    const statsBg = this.add.graphics();
+    statsBg.fillStyle(PALETTE.woodMain, 0.95);
+    statsBg.fillRoundedRect(-18, -13, 36, 26, 8);
+    statsBg.lineStyle(1.5, PALETTE.outline, 0.85);
+    statsBg.strokeRoundedRect(-18, -13, 36, 26, 8);
+    const statsIcon = this.add
+      .text(0, 0, "📊", {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "13px",
+      })
+      .setOrigin(0.5);
+    statsBtn.add([statsBg, statsIcon]);
+    statsBtn.setSize(44, 44).setInteractive({ useHandCursor: true });
+    statsBtn.on("pointerdown", () => {
+      const st = networkClient.getState();
+      if (!st || st.phase !== "open") return;
+      soundSystem.playClick();
+      if (this.daySummaryModal.isOpen()) {
+        this.daySummaryModal.close();
+      } else {
+        if (this.shopModal.isOpen()) this.shopModal.close();
+        if (this.settingsModal.isOpen()) this.settingsModal.close();
+        this.daySummaryModal.openHistoryModal(Array.from(st.dayHistory ?? []));
+      }
+    });
+
+    // N2-Dev: Geliştirici paneli butonu SADECE development build'de oluşturulur (production'da tree-shake edilir)
+    if (import.meta.env.DEV) {
+      const devBtn = this.add.container(insetX + 608, insetY + 68).setDepth(22);
+      const devBg = this.add.graphics();
+      devBg.fillStyle(0x7c3aed, 0.95);
+      devBg.fillRoundedRect(-22, -13, 44, 26, 8);
+      devBg.lineStyle(1.5, PALETTE.outline, 0.85);
+      devBg.strokeRoundedRect(-22, -13, 44, 26, 8);
+      const devTxt = this.add
+        .text(0, 0, t("dev.btn"), {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "11px",
+          fontStyle: "bold",
+          color: PALETTE.uiTextLight,
+        })
+        .setOrigin(0.5);
+      devBtn.add([devBg, devTxt]);
+      devBtn.setSize(48, 44).setInteractive({ useHandCursor: true });
+      devBtn.on("pointerdown", async () => {
+        soundSystem.playClick();
+        if (!this.devPanelModal) {
+          const mod = await import("../ui/DevPanelModal.js");
+          this.devPanelModal = new mod.DevPanelModal(this);
+        }
+        if (this.devPanelModal.isOpen()) {
+          this.devPanelModal.close();
+        } else {
+          if (this.shopModal.isOpen()) this.shopModal.close();
+          if (this.settingsModal.isOpen()) this.settingsModal.close();
+          this.devPanelModal.open();
+        }
+      });
+    }
+
     this.pausedBadge = this.add
       .text(522, insetY + 56, t("hud.paused"), {
         fontFamily: "Segoe UI, system-ui, sans-serif",
@@ -372,6 +453,34 @@ export class HUDScene extends Phaser.Scene {
       .setDepth(25)
       .setVisible(false);
 
+    // N2d: Kompakt Gün Hedefleri ilerleme şeridi (dokununca detay kartı açılır/kapanır)
+    this.goalStripContainer = this.add
+      .container(insetX + 8, insetY + 96)
+      .setDepth(23)
+      .setVisible(false);
+    this.goalStripBg = this.add.graphics();
+    this.goalStripText = this.add
+      .text(10, 0, "", {
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+        fontSize: "11px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextDark,
+      })
+      .setOrigin(0, 0.5);
+    this.goalStripContainer.add([this.goalStripBg, this.goalStripText]);
+    this.goalStripContainer.setSize(280, 44).setInteractive(
+      new Phaser.Geom.Rectangle(0, -22, 280, 44),
+      Phaser.Geom.Rectangle.Contains,
+    );
+    this.goalStripContainer.on("pointerdown", () => {
+      soundSystem.playClick();
+      this.goalDetailOpen = !this.goalDetailOpen;
+      this.lastGoalFingerprint = "";
+      if (!this.goalDetailOpen) {
+        this.clearGoalDetailCard();
+      }
+    });
+
     // Arka Görünüm HUD Sipariş & Sabır Uyarı Şeridi (dokununca ön tarafa döner)
     this.backOrderStrip = this.add
       .container(w / 2, insetY + 98)
@@ -395,6 +504,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.shopModal = new ShopModal(this);
     this.settingsModal = new SettingsModal(this);
+    this.daySummaryModal = new DaySummaryModal(this);
 
     const applyFontScale = (scale: "normal" | "large"): void => {
       const large = scale === "large";
@@ -439,6 +549,8 @@ export class HUDScene extends Phaser.Scene {
       this.unsubSettings?.();
       this.clearConnectionBanner();
       this.clearTutorialBanner();
+      this.clearGoalDetailCard();
+      this.clearMorningCard();
       this.shopModal.close();
       this.settingsModal.close();
     });
@@ -452,7 +564,12 @@ export class HUDScene extends Phaser.Scene {
 
     this.moneyText.setText(t("hud.money", { amount: state.money }));
     this.moneyText.setColor(state.money < 0 ? "#B91C1C" : PALETTE.uiTextDark);
-    this.repText.setText(t("hud.reputation", { value: state.reputation }));
+    const stars = computeCafeStars(
+      state.reputation,
+      state.level,
+      Array.from(state.dayHistory ?? []),
+    );
+    this.repText.setText(`${t("hud.reputation", { value: state.reputation })} ★${stars.toFixed(1)}`);
 
     const sf = ECONOMY_DATA.softFail;
     const inHardTimes =
@@ -523,8 +640,45 @@ export class HUDScene extends Phaser.Scene {
     }
 
     // Gün sonu özeti doğrudan otoriter state.phase üzerinden yönetilir (broadcast/patch yarışını önler)
-    if (state.phase === "summary" && this.summaryElements.length === 0) {
+    if (state.phase === "summary" && !this.daySummaryModal.isOpen()) {
       const nextLvl = LEVELS_DATA.find((l) => l.level === state.level + 1);
+      const historyArr = Array.from(state.dayHistory ?? []).map((h) => ({
+        day: h.day,
+        revenue: h.revenue,
+        tips: h.tips,
+        expenses: h.expenses,
+        wages: h.wages,
+        netProfit: h.netProfit,
+        itemsSold: {},
+        topSellerRecipeId: h.topSellerRecipeId,
+        topSellerCount: h.topSellerCount,
+        happyCount: h.happyCount,
+        neutralCount: h.neutralCount,
+        angryCount: h.angryCount,
+        lostCount: h.lostCount,
+        avgWaitTimeSec: h.avgWaitTimeSec,
+        wasteCount: h.wasteCount,
+        wasteValue: h.wasteValue,
+        priceImpactSummary: h.priceImpactSummary || undefined,
+      }));
+      const lastStats = historyArr[historyArr.length - 1] ?? {
+        day: state.day,
+        revenue: state.dailyRevenue,
+        tips: state.dailyTips,
+        expenses: state.dailyExpenses + state.dailyWages,
+        wages: state.dailyWages,
+        netProfit: state.dailyRevenue + state.dailyTips - (state.dailyExpenses + state.dailyWages),
+        itemsSold: {},
+        topSellerRecipeId: "",
+        topSellerCount: 0,
+        happyCount: state.dailyHappyCount,
+        neutralCount: state.dailyNeutralCount,
+        angryCount: state.dailyAngryCount,
+        lostCount: state.dailyLost,
+        avgWaitTimeSec: 0,
+        wasteCount: state.dailyWasteCount,
+        wasteValue: state.dailyWasteValue,
+      };
       this.showDaySummary({
         day: state.day,
         level: state.level,
@@ -541,15 +695,27 @@ export class HUDScene extends Phaser.Scene {
         revenue: state.dailyRevenue,
         tips: state.dailyTips,
         wages: state.dailyWages,
+        fixedExpenses: state.dailyFixedExpenses,
+        unpaidExpensesDebt: state.unpaidExpensesDebt,
         wasteCount: state.dailyWasteCount,
         wasteValue: state.dailyWasteValue,
         servedCount: state.dailyServed,
         lostCount: state.dailyLost,
         reputationDelta: state.dailyReputationDelta,
+        stats: lastStats,
+        recentHistory: historyArr,
+        reviews: Array.from(state.dailyReviews ?? []).map((r) => ({
+          author: r.author,
+          text: r.text,
+          stars: r.stars,
+          mood: (r.mood === "happy" || r.mood === "angry" ? r.mood : "neutral") as ReviewMood,
+          isCritic: r.isCritic,
+        })),
       });
-    } else if (state.phase === "open" && this.summaryElements.length > 0) {
+    } else if (state.phase === "open" && this.daySummaryModal.isOpen() && this.lastSummaryPhase === "summary") {
       this.clearDaySummary();
     }
+    this.lastSummaryPhase = state.phase;
 
     const isCounterActive = this.scene.isActive("CounterViewScene");
     const isStreetActive = this.scene.isActive("StreetScene");
@@ -564,6 +730,43 @@ export class HUDScene extends Phaser.Scene {
     } else {
       this.hintText.setText(t("plan.hint"));
       this.viewToggleLabel.setText(t("hud.counterBtn"));
+    }
+
+    // N2d + N2e: Hava, olay ve gün hedefleri kompakt şeridi + açılır detay kartı
+    const goalsList = Array.from(state.dailyGoals ?? []);
+    if (state.phase === "open" && goalsList.length > 0 && isCounterActive) {
+      this.goalStripContainer.setVisible(true);
+      const goalFp =
+        goalsList
+          .map((g) => `${g.id}:${g.progress}/${g.target}:${g.completed ? 1 : 0}`)
+          .join("|") +
+        `|w:${state.weatherId}|e:${state.activeEventId}|open:${this.goalDetailOpen ? 1 : 0}`;
+      if (goalFp !== this.lastGoalFingerprint) {
+        this.lastGoalFingerprint = goalFp;
+        this.renderGoalStripAndDetail(goalsList, state.weatherId, state.activeEventId);
+      }
+    } else {
+      this.goalStripContainer.setVisible(false);
+      if (this.goalDetailElements.length > 0) {
+        this.clearGoalDetailCard();
+      }
+    }
+
+    // N2e: Gün başı (veya hava/olay değişiminde) Sabah Bülteni bildirim kartı
+    if (state.phase === "open" && isCounterActive) {
+      const morningKey = `${state.day}|${state.weatherId}|${state.activeEventId}`;
+      if (morningKey !== this.lastMorningBannerKey) {
+        this.lastMorningBannerKey = morningKey;
+        if (state.day >= 2 || state.weatherId !== "sunny" || state.activeEventId !== "") {
+          this.showMorningCard(state.day, state.weatherId, state.activeEventId);
+        }
+      }
+    }
+    if (this.morningCardTimer > 0) {
+      this.morningCardTimer -= delta / 1000;
+      if (this.morningCardTimer <= 0) {
+        this.clearMorningCard();
+      }
     }
 
     // Arka görünümdeyken bekleyen siparişler ve sabrı azalan müşteri uyarısı
@@ -633,7 +836,7 @@ export class HUDScene extends Phaser.Scene {
     if (
       this.shopModal.isOpen() ||
       this.settingsModal.isOpen() ||
-      this.summaryElements.length > 0 ||
+      this.daySummaryModal.isOpen() ||
       !isCounterActive
     ) {
       if (this.lastTutorialKey !== "") {
@@ -685,7 +888,10 @@ export class HUDScene extends Phaser.Scene {
         fontSize: "10px",
         fontStyle: "bold",
         color: PALETTE.uiTextLight,
-        backgroundColor: prompt.kind === "equipment_intro" ? "#2A9D8F" : "#C99363",
+        backgroundColor:
+          prompt.kind === "equipment_intro" || prompt.kind === "feature_intro"
+            ? "#2A9D8F"
+            : "#C99363",
         padding: { x: 6, y: 2 },
       })
       .setOrigin(0, 0.5)
@@ -792,6 +998,11 @@ export class HUDScene extends Phaser.Scene {
       soundSystem.playServe();
     } else if (payload.textKey === "toast.windowCleaned") {
       soundSystem.playClean();
+    } else if (
+      payload.textKey === "toast.goalCompleted" ||
+      payload.textKey === "toast.goalCompletedDecor"
+    ) {
+      soundSystem.playLevelUp();
     } else if (payload.textKey === "toast.customerAngry" || payload.kind === "error") {
       soundSystem.playAlert();
     }
@@ -828,171 +1039,272 @@ export class HUDScene extends Phaser.Scene {
     this.toastTimer = 2.6;
   }
 
-  private clearDaySummary(): void {
-    for (const el of this.summaryElements) {
+  private clearGoalDetailCard(): void {
+    for (const el of this.goalDetailElements) {
       el.destroy();
     }
-    this.summaryElements = [];
+    this.goalDetailElements = [];
   }
 
-  private showDaySummary(summary: DaySummaryEventPayload): void {
-    this.clearDaySummary();
-    this.scene.bringToTop();
+  private formatGoalDescription(goal: SyncedDailyGoal): string {
+    const key = `goals.desc.${goal.type}`;
+    const params: Record<string, string | number> = { target: goal.target };
+    if (goal.recipeId) {
+      params.recipe = t(`recipe.${goal.recipeId}`);
+    }
+    return t(key, params);
+  }
 
+  private clearMorningCard(): void {
+    for (const el of this.morningCardElements) {
+      el.destroy();
+    }
+    this.morningCardElements = [];
+    this.morningCardTimer = 0;
+  }
+
+  private showMorningCard(day: number, weatherId: string, activeEventId: string): void {
+    this.clearMorningCard();
     const cx = LAYOUT_METRICS.gameWidth / 2;
-    const cy = LAYOUT_METRICS.gameHeight / 2;
+    const vm = getViewportMetrics(this);
+    const insetY = Math.max(LAYOUT_METRICS.safeInsetY, vm.insets.top + 4);
+    const cardW = 390;
+    const hasEvent = Boolean(activeEventId && DAILY_EVENTS_BY_ID[activeEventId]);
+    const cardH = hasEvent ? 104 : 74;
+    const topY = insetY + 96;
 
-    // Karartma arka planı (tüm geniş ekranları kaplar)
-    const dim = this.add
-      .rectangle(cx, cy, 2000, LAYOUT_METRICS.gameHeight + 100, 0x000000, 0.55)
-      .setDepth(40)
-      .setInteractive();
+    const weatherCfg = WEATHERS_BY_ID[weatherId];
+    const eventCfg = activeEventId ? DAILY_EVENTS_BY_ID[activeEventId] : undefined;
 
-    // Özet kartı (seviye ilerlemesi ve "Yeni Açıldı" bölümü için genişletilmiş)
-    const cardW = 480;
-    const cardH = summary.leveledUp ? 430 : 390;
-    const card = this.add.graphics().setDepth(41);
-    card.fillStyle(PALETTE.uiPanelBg, 1);
-    card.fillRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 20);
-    card.lineStyle(4, summary.leveledUp ? PALETTE.gold : PALETTE.woodDark, 1);
-    card.strokeRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 20);
+    const bg = this.add.graphics().setDepth(32);
+    bg.fillStyle(PALETTE.uiPanelBg, 0.97);
+    bg.fillRoundedRect(cx - cardW / 2, topY, cardW, cardH, 14);
+    bg.lineStyle(2.5, hasEvent ? PALETTE.warning : PALETTE.gold, 1);
+    bg.strokeRoundedRect(cx - cardW / 2, topY, cardW, cardH, 14);
+
+    const hit = this.add
+      .rectangle(cx, topY + cardH / 2, cardW, cardH, 0x000000, 0)
+      .setDepth(33)
+      .setInteractive({ useHandCursor: true });
+    hit.on("pointerdown", () => this.clearMorningCard());
 
     const title = this.add
-      .text(cx, cy - cardH / 2 + 34, t("summary.title", { day: summary.day }), {
+      .text(cx, topY + 18, t("morning.cardTitle", { day }), {
         fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "22px",
+        fontSize: "13px",
         fontStyle: "bold",
         color: PALETTE.uiTextDark,
       })
       .setOrigin(0.5)
-      .setDepth(42);
+      .setDepth(33);
 
-    const repSign =
-      summary.reputationDelta >= 0 ? `+${summary.reputationDelta}` : `${summary.reputationDelta}`;
-    const lines = [
-      t("summary.levelProgress", { level: summary.level, days: summary.completedDays }),
-      t("summary.revenue", { amount: summary.revenue }),
-      t("summary.tips", { amount: summary.tips }),
-      ...(summary.wages > 0 ? [t("summary.wages", { amount: summary.wages })] : []),
-      ...(summary.wasteCount > 0
-        ? [t("summary.waste", { count: summary.wasteCount, value: summary.wasteValue })]
-        : []),
-      t("summary.served", { count: summary.servedCount }),
-      t("summary.lost", { count: summary.lostCount }),
-      t("summary.reputation", { delta: repSign }),
-    ];
-
-    const statsText = this.add
-      .text(cx, cy - cardH / 2 + 144, lines.join("\n"), {
-        fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "15px",
-        lineSpacing: 6,
-        align: "center",
-        color: PALETTE.uiTextDark,
-      })
-      .setOrigin(0.5)
-      .setDepth(42);
-
-    const extraElements: Phaser.GameObjects.GameObject[] = [];
-    const infoBoxY = cy + cardH / 2 - 116;
-
-    if (summary.leveledUp) {
-      soundSystem.playLevelUp();
-      const box = this.add.graphics().setDepth(42);
-      box.fillStyle(PALETTE.success, 0.16);
-      box.fillRoundedRect(cx - 210, infoBoxY - 40, 420, 74, 12);
-      box.lineStyle(2, PALETTE.success, 0.9);
-      box.strokeRoundedRect(cx - 210, infoBoxY - 40, 420, 74, 12);
-
-      const lvlTitle = this.add
-        .text(cx, infoBoxY - 22, t("summary.levelUpTitle", { level: summary.level }), {
+    const weatherLine = this.add
+      .text(
+        cx,
+        topY + 44,
+        `${weatherCfg ? t(weatherCfg.nameKey) : t("weather.sunny")} — ${weatherCfg ? t(weatherCfg.descKey) : ""}`,
+        {
           fontFamily: "Segoe UI, system-ui, sans-serif",
-          fontSize: "14px",
-          fontStyle: "bold",
-          color: "#1B6B46",
-        })
-        .setOrigin(0.5)
-        .setDepth(43);
-
-      const unlockedList = summary.newlyUnlockedKeys.map((k) => t(k)).join(" • ");
-      const lvlItems = this.add
-        .text(cx, infoBoxY + 8, unlockedList || "-", {
-          fontFamily: "Segoe UI, system-ui, sans-serif",
-          fontSize: "12px",
-          fontStyle: "bold",
-          color: PALETTE.uiTextDark,
+          fontSize: "11px",
+          color: PALETTE.uiTextMuted,
           align: "center",
-          wordWrap: { width: 396 },
-        })
-        .setOrigin(0.5)
-        .setDepth(43);
+          wordWrap: { width: cardW - 24 },
+        },
+      )
+      .setOrigin(0.5)
+      .setDepth(33);
 
-      extraElements.push(box, lvlTitle, lvlItems);
-    } else if (summary.nextLevelNumber !== null) {
-      const missingParts: string[] = [];
-      if (summary.nextLevelMissingDays > 0) {
-        missingParts.push(t("summary.missingDays", { count: summary.nextLevelMissingDays }));
-      }
-      if (summary.nextLevelMissingRep > 0) {
-        missingParts.push(t("summary.missingRep", { count: summary.nextLevelMissingRep }));
-      }
-      const needTxt = this.add
+    this.morningCardElements = [bg, hit, title, weatherLine];
+
+    if (eventCfg) {
+      const evLine = this.add
         .text(
           cx,
-          infoBoxY - 4,
-          t("summary.nextLevelNeed", {
-            next: summary.nextLevelNumber,
-            missing: missingParts.join(" ve ") || "-",
-          }),
+          topY + 78,
+          `${t("morning.eventPrefix", { name: t(eventCfg.nameKey) })} — ${t(eventCfg.descKey)}`,
           {
             fontFamily: "Segoe UI, system-ui, sans-serif",
-            fontSize: "13px",
+            fontSize: "11px",
             fontStyle: "bold",
             color: "#9A3412",
-            backgroundColor: "#FEF3C7",
-            padding: { x: 10, y: 6 },
             align: "center",
-            wordWrap: { width: 410 },
+            wordWrap: { width: cardW - 24 },
           },
         )
         .setOrigin(0.5)
-        .setDepth(43);
-      extraElements.push(needTxt);
-    } else {
-      const maxTxt = this.add
-        .text(cx, infoBoxY - 4, t("summary.maxLevel"), {
-          fontFamily: "Segoe UI, system-ui, sans-serif",
-          fontSize: "14px",
-          fontStyle: "bold",
-          color: "#1B6B46",
-        })
-        .setOrigin(0.5)
-        .setDepth(43);
-      extraElements.push(maxTxt);
+        .setDepth(33);
+      this.morningCardElements.push(evLine);
     }
 
-    const autoSaveNote = this.add
-      .text(cx, cy + cardH / 2 - 80, t("summary.autoSaved", { day: summary.day }), {
+    this.morningCardTimer = 4.5;
+  }
+
+  private renderGoalStripAndDetail(
+    goals: SyncedDailyGoal[],
+    weatherId: string,
+    activeEventId: string,
+  ): void {
+    const weatherIcon =
+      weatherId === "rainy"
+        ? "🌧️"
+        : weatherId === "cold"
+          ? "❄️"
+          : weatherId === "hot"
+            ? "🔥"
+            : "☀️";
+    const eventBadge = activeEventId ? "⚡" : "";
+    const parts = goals.map((g) => {
+      const icon = g.kind === "main" ? "🎯" : "⭐";
+      if (g.completed) return `${icon} ✓`;
+      if (g.evaluateAtDayEnd) return `${icon} …`;
+      return `${icon} ${g.progress}/${g.target}`;
+    });
+    const summaryLabel = `${weatherIcon}${eventBadge} · ${parts.join(" · ")} ${this.goalDetailOpen ? "▲" : "▼"}`;
+    this.goalStripText.setText(summaryLabel);
+
+    const stripW = Math.max(176, Math.ceil(this.goalStripText.width) + 22);
+    const allDone = goals.every((g) => g.completed);
+    this.goalStripBg.clear();
+    this.goalStripBg.fillStyle(allDone ? 0xd1fae5 : 0xfef3c7, 0.94);
+    this.goalStripBg.fillRoundedRect(0, -12, stripW, 24, 8);
+    this.goalStripBg.lineStyle(1.5, allDone ? PALETTE.success : PALETTE.woodDark, 0.85);
+    this.goalStripBg.strokeRoundedRect(0, -12, stripW, 24, 8);
+    this.goalStripContainer.setInteractive(
+      new Phaser.Geom.Rectangle(0, -22, stripW, 44),
+      Phaser.Geom.Rectangle.Contains,
+    );
+
+    this.clearGoalDetailCard();
+    if (!this.goalDetailOpen) return;
+
+    const insetX = LAYOUT_METRICS.safeInsetX;
+    const vm = getViewportMetrics(this);
+    const insetY = Math.max(LAYOUT_METRICS.safeInsetY, vm.insets.top + 4);
+    const cardX = insetX + 8;
+    const cardY = insetY + 114;
+    const cardW = 326;
+    const weatherCfg = WEATHERS_BY_ID[weatherId];
+    const eventCfg = activeEventId ? DAILY_EVENTS_BY_ID[activeEventId] : undefined;
+    const weatherBlockH = eventCfg ? 46 : 26;
+    const cardH = 38 + weatherBlockH + goals.length * 58;
+
+    const bg = this.add.graphics().setDepth(27);
+    bg.fillStyle(PALETTE.uiPanelBg, 0.98);
+    bg.fillRoundedRect(cardX, cardY, cardW, cardH, 12);
+    bg.lineStyle(2, PALETTE.woodDark, 0.95);
+    bg.strokeRoundedRect(cardX, cardY, cardW, cardH, 12);
+    this.goalDetailElements.push(bg);
+
+    const header = this.add
+      .text(cardX + 12, cardY + 16, t("goals.panelTitle"), {
         fontFamily: "Segoe UI, system-ui, sans-serif",
-        fontSize: "11px",
-        color: PALETTE.uiTextMuted,
+        fontSize: "12px",
+        fontStyle: "bold",
+        color: PALETTE.uiTextDark,
       })
-      .setOrigin(0.5)
-      .setDepth(43);
+      .setOrigin(0, 0.5)
+      .setDepth(28);
+    this.goalDetailElements.push(header);
 
-    const nextBtn = createRoundedButton(
-      this,
-      cx,
-      cy + cardH / 2 - 38,
-      260,
-      48,
-      t("summary.nextDay", { nextDay: summary.day + 1 }),
-      () => {
-        networkClient.sendStartNextDay();
-      },
-    ).setDepth(45);
+    const wTxt = this.add
+      .text(
+        cardX + 12,
+        cardY + 34,
+        `${weatherCfg ? t(weatherCfg.nameKey) : t("weather.sunny")} — ${weatherCfg ? t(weatherCfg.descKey) : ""}`,
+        {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "10px",
+          color: PALETTE.uiTextMuted,
+          wordWrap: { width: cardW - 24 },
+        },
+      )
+      .setOrigin(0, 0.5)
+      .setDepth(28);
+    this.goalDetailElements.push(wTxt);
 
-    this.summaryElements = [dim, card, title, statsText, ...extraElements, autoSaveNote, nextBtn];
+    if (eventCfg) {
+      const eTxt = this.add
+        .text(
+          cardX + 12,
+          cardY + 54,
+          `${t("morning.eventPrefix", { name: t(eventCfg.nameKey) })} — ${t(eventCfg.descKey)}`,
+          {
+            fontFamily: "Segoe UI, system-ui, sans-serif",
+            fontSize: "10px",
+            fontStyle: "bold",
+            color: "#9A3412",
+            wordWrap: { width: cardW - 24 },
+          },
+        )
+        .setOrigin(0, 0.5)
+        .setDepth(28);
+      this.goalDetailElements.push(eTxt);
+    }
+
+    goals.forEach((goal, idx) => {
+      const y = cardY + 34 + weatherBlockH + idx * 58;
+      const rowG = this.add.graphics().setDepth(28);
+      rowG.fillStyle(goal.completed ? 0xd1fae5 : PALETTE.floorLight, 0.95);
+      rowG.fillRoundedRect(cardX + 10, y, cardW - 20, 50, 8);
+      rowG.lineStyle(1, goal.completed ? PALETTE.success : PALETTE.woodDark, 0.5);
+      rowG.strokeRoundedRect(cardX + 10, y, cardW - 20, 50, 8);
+
+      const kindLabel = goal.kind === "main" ? t("goals.mainLabel") : t("goals.bonusLabel");
+      const statusStr = goal.completed
+        ? t("goals.done")
+        : goal.evaluateAtDayEnd
+          ? "Gün sonu"
+          : `${goal.progress}/${goal.target}`;
+
+      const topTxt = this.add
+        .text(cardX + 18, y + 14, `${kindLabel}: ${this.formatGoalDescription(goal)}`, {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "11px",
+          fontStyle: "bold",
+          color: PALETTE.uiTextDark,
+          wordWrap: { width: cardW - 86 },
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(29);
+
+      const statTxt = this.add
+        .text(cardX + cardW - 18, y + 14, statusStr, {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "11px",
+          fontStyle: "bold",
+          color: goal.completed ? "#1B6B46" : "#9A3412",
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(29);
+
+      const decorCfg = goal.rewardDecorId ? DECOR_BY_ID[goal.rewardDecorId] : undefined;
+      const rewardStr = decorCfg
+        ? t("goals.rewardDecor", {
+            money: goal.rewardMoney,
+            rep: goal.rewardRep,
+            decor: t(decorCfg.nameKey),
+          })
+        : t("goals.reward", { money: goal.rewardMoney, rep: goal.rewardRep });
+      const rewardTxt = this.add
+        .text(cardX + 18, y + 36, rewardStr, {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "10px",
+          color: PALETTE.uiTextMuted,
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(29);
+
+      this.goalDetailElements.push(rowG, topTxt, statTxt, rewardTxt);
+    });
+  }
+
+  private clearDaySummary(): void {
+    this.daySummaryModal.close();
+  }
+
+  private showDaySummary(summary: DaySummaryEventPayload): void {
+    this.scene.bringToTop();
+    this.daySummaryModal.openDaySummary(summary);
   }
 
   private toggleMainView(): void {

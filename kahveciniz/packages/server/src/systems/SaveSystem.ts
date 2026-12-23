@@ -7,7 +7,10 @@ import {
   EXPANSIONS_BY_ID,
   INGREDIENTS_DATA,
   STAFF_BY_ID,
+  clampPriceMultiplier,
   type CafeSaveData,
+  type DayStatsRecord,
+  type RegularCustomerRecord,
   type SaveSummaryInfo,
 } from "@kahveciniz/shared";
 import {
@@ -60,7 +63,11 @@ export class SaveSystem {
     };
   }
 
-  public buildSnapshot(state: CafeState): CafeSaveData {
+  public buildSnapshot(
+    state: CafeState,
+    dayHistory?: DayStatsRecord[],
+    regulars?: RegularCustomerRecord[],
+  ): CafeSaveData {
     const inventory: Record<string, number> = {};
     state.inventory.forEach((val, key) => {
       inventory[key] = val;
@@ -83,6 +90,13 @@ export class SaveSystem {
     const staffProfileIds: string[] = [];
     state.staff.forEach((npc) => {
       staffProfileIds.push(npc.profileId);
+    });
+
+    const priceMultipliers: Record<string, number> = {};
+    state.priceMultipliers.forEach((val, key) => {
+      if (Math.abs(val - 1) > 0.001) {
+        priceMultipliers[key] = clampPriceMultiplier(val);
+      }
     });
 
     return {
@@ -113,13 +127,22 @@ export class SaveSystem {
       unlockedPastrySources: Array.from(state.unlockedPastrySources).filter(
         (x): x is string => typeof x === "string",
       ),
+      dayHistory: Array.isArray(dayHistory) ? dayHistory.slice(-14) : [],
+      priceMultipliers,
+      regulars: Array.isArray(regulars) ? regulars.slice(0, 12) : [],
+      unpaidExpensesDebt: Math.max(0, Math.round(state.unpaidExpensesDebt)),
     };
   }
 
-  public saveState(state: CafeState, slotId?: string): CafeSaveData | null {
+  public saveState(
+    state: CafeState,
+    slotId?: string,
+    dayHistory?: DayStatsRecord[],
+    regulars?: RegularCustomerRecord[],
+  ): CafeSaveData | null {
     try {
       fs.mkdirSync(this.saveDir, { recursive: true });
-      const payload = this.buildSnapshot(state);
+      const payload = this.buildSnapshot(state, dayHistory, regulars);
       fs.writeFileSync(this.resolveSlotPath(slotId), JSON.stringify(payload, null, 2), "utf8");
       return payload;
     } catch (err) {
@@ -180,6 +203,36 @@ export class SaveSystem {
       unlockedPastrySources: Array.isArray(parsed.unlockedPastrySources)
         ? parsed.unlockedPastrySources.filter((x): x is string => typeof x === "string")
         : [],
+      // N2a: Eski kayıtlarda dayHistory yoksa boş dizi ile güvenle yüklenir
+      dayHistory: Array.isArray(parsed.dayHistory)
+        ? parsed.dayHistory
+            .filter(
+              (entry): entry is DayStatsRecord =>
+                Boolean(entry && typeof entry === "object" && typeof entry.day === "number"),
+            )
+            .slice(-14)
+        : [],
+      priceMultipliers:
+        parsed.priceMultipliers && typeof parsed.priceMultipliers === "object"
+          ? Object.fromEntries(
+              Object.entries(parsed.priceMultipliers)
+                .filter(([, v]) => typeof v === "number" && Number.isFinite(v))
+                .map(([k, v]) => [k, clampPriceMultiplier(v as number)]),
+            )
+          : {},
+      // N2f: Eski kayıtlarda regulars yoksa boş havuzla güvenle yüklenir
+      regulars: Array.isArray(parsed.regulars)
+        ? parsed.regulars
+            .filter(
+              (r): r is RegularCustomerRecord =>
+                Boolean(r && typeof r === "object" && typeof r.id === "string" && typeof r.name === "string"),
+            )
+            .slice(0, 12)
+        : [],
+      unpaidExpensesDebt:
+        typeof parsed.unpaidExpensesDebt === "number" && Number.isFinite(parsed.unpaidExpensesDebt)
+          ? Math.max(0, Math.min(50000, Math.round(parsed.unpaidExpensesDebt)))
+          : 0,
     };
   }
 
@@ -324,6 +377,17 @@ export class SaveSystem {
         state.unlockedPastrySources.push(srcId);
       }
     }
+
+    // N2b: Tarif fiyat çarpanları (eski kayıtlarda yoksa varsayılan %100)
+    state.priceMultipliers.clear();
+    for (const [recId, mult] of Object.entries(save.priceMultipliers ?? {})) {
+      if (typeof mult === "number" && Number.isFinite(mult)) {
+        state.priceMultipliers.set(recId, clampPriceMultiplier(mult));
+      }
+    }
+
+    // N2g: Ertelenmiş gider borcu (eski kayıtlarda yoksa 0)
+    state.unpaidExpensesDebt = Math.max(0, Math.round(save.unpaidExpensesDebt ?? 0));
   }
 }
 

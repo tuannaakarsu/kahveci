@@ -4,9 +4,14 @@ import type { CustomerAISystem } from "./CustomerAISystem.js";
 import type { DecorSystem } from "./DecorSystem.js";
 import type { DishwareSystem } from "./DishwareSystem.js";
 import type { EconomySystem } from "./EconomySystem.js";
+import type { GoalSystem } from "./GoalSystem.js";
 import type { InventorySystem } from "./InventorySystem.js";
 import type { OrderSystem } from "./OrderSystem.js";
 import type { ProgressionSystem } from "./ProgressionSystem.js";
+import type { RegularSystem } from "./RegularSystem.js";
+import type { ReviewSystem } from "./ReviewSystem.js";
+import type { StatsSystem } from "./StatsSystem.js";
+import type { WeatherEventSystem } from "./WeatherEventSystem.js";
 
 export type StaffActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -114,6 +119,11 @@ export class StaffSystem {
     economy: EconomySystem,
     decor: DecorSystem,
     dishware: DishwareSystem,
+    stats?: StatsSystem,
+    reviews?: ReviewSystem,
+    goals?: GoalSystem,
+    weatherEvents?: WeatherEventSystem,
+    regulars?: RegularSystem,
   ): StaffMistakeEvent[] {
     const mistakes: StaffMistakeEvent[] = [];
 
@@ -187,6 +197,11 @@ export class StaffSystem {
               economy,
               decor.getTotalTipBonus(state),
               dishware,
+              stats,
+              reviews,
+              goals,
+              weatherEvents,
+              regulars,
             );
             npc.working = res.ok;
             return;

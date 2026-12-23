@@ -6,6 +6,7 @@ export interface SaleResult {
   tip: number;
   total: number;
   reputationDelta: number;
+  mood: "happy" | "neutral" | "angry";
 }
 
 /**
@@ -27,10 +28,14 @@ export class EconomySystem {
     state.dailyRevenue = 0;
     state.dailyTips = 0;
     state.dailyWages = 0;
+    state.dailyExpenses = 0;
     state.dailyWasteCount = 0;
     state.dailyWasteValue = 0;
     state.dailyServed = 0;
     state.dailyLost = 0;
+    state.dailyHappyCount = 0;
+    state.dailyNeutralCount = 0;
+    state.dailyAngryCount = 0;
     state.dailyReputationDelta = 0;
   }
 
@@ -45,13 +50,16 @@ export class EconomySystem {
 
     let tipRate = tipCfg.lowTipRate;
     let repDelta = repCfg.neutralGain;
+    let mood: "happy" | "neutral" | "angry" = "angry";
 
     if (patienceRatio >= tipCfg.highPatienceThreshold) {
       tipRate = tipCfg.highTipRate;
       repDelta = repCfg.happyGain;
+      mood = "happy";
     } else if (patienceRatio >= tipCfg.mediumPatienceThreshold) {
       tipRate = tipCfg.mediumTipRate;
       repDelta = repCfg.neutralGain;
+      mood = "neutral";
     }
 
     if (state.windowCleanedToday) {
@@ -73,6 +81,7 @@ export class EconomySystem {
       tip,
       total,
       reputationDelta: appliedRepDelta,
+      mood,
     };
   }
 

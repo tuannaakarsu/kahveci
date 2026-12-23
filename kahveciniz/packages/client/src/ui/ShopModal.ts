@@ -1,7 +1,9 @@
 import Phaser from "phaser";
 import {
+  DAILY_EVENTS_BY_ID,
   DECOR_DATA,
   DISHWARE_DATA,
+  ECONOMY_DATA,
   EQUIPMENT_BY_ID,
   EQUIPMENT_DATA,
   INGREDIENTS_BY_ID,
@@ -11,13 +13,16 @@ import {
   RECIPES_BY_ID,
   RECIPES_DATA,
   STAFF_DATA,
+  clampPriceMultiplier,
+  computeEffectivePrice,
   t,
 } from "@kahveciniz/shared";
 import { networkClient, type SyncedCafeState } from "../network/NetworkClient.js";
+import { soundSystem } from "../systems/SoundSystem.js";
 import { LAYOUT_METRICS, PALETTE } from "../theme/palette.js";
 import { createRoundedButton } from "./uiPrimitives.js";
 
-type ShopTab = "equipment" | "recipes" | "ingredients" | "decor" | "staff";
+type ShopTab = "equipment" | "recipes" | "ingredients" | "decor" | "staff" | "pricing";
 
 /**
  * Mağaza paneli (ayrı overlay):
@@ -161,22 +166,23 @@ export class ShopModal {
     const cx = LAYOUT_METRICS.gameWidth / 2;
     const cy = LAYOUT_METRICS.gameHeight / 2 + 16;
 
-    // Sekme butonları (5 sekme, parmak dostu)
+    // Sekme butonları (6 sekme, parmak dostu)
     const tabs: Array<{ id: ShopTab; label: string }> = [
       { id: "equipment", label: t("shop.tabEquipment") },
       { id: "recipes", label: t("shop.tabRecipes") },
       { id: "ingredients", label: t("shop.tabIngredients") },
       { id: "decor", label: t("shop.tabDecor") },
       { id: "staff", label: t("shop.tabStaff") },
+      { id: "pricing", label: t("shop.tabPricing") },
     ];
 
     tabs.forEach((tab, idx) => {
       const active = tab.id === this.activeTab;
       const btn = createRoundedButton(
         this.scene,
-        cx - 252 + idx * 126,
+        cx - 265 + idx * 106,
         cy - 146,
-        118,
+        100,
         36,
         tab.label,
         () => {
@@ -201,8 +207,174 @@ export class ShopModal {
       this.renderIngredientsTab(state, cx, listStartY);
     } else if (this.activeTab === "decor") {
       this.renderDecorTab(state, cx, listStartY);
+    } else if (this.activeTab === "pricing") {
+      this.renderPricingTab(state, cx, listStartY);
     } else {
       this.renderStaffTab(state, cx, listStartY);
+    }
+  }
+
+  private renderPricingTab(state: SyncedCafeState, cx: number, startY: number): void {
+    const cfg = ECONOMY_DATA.pricing;
+    if (state.level < cfg.unlockLevel) {
+      const lockText = this.scene.add
+        .text(cx, startY + 110, `🔒 ${t("pricing.locked", { level: cfg.unlockLevel })}`, {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "16px",
+          fontStyle: "bold",
+          color: PALETTE.uiTextMuted,
+        })
+        .setOrigin(0.5)
+        .setDepth(38);
+      this.contentElements.push(lockText);
+      return;
+    }
+
+    const isMultiplayer = state.players.size > 1;
+    const canEdit = !isMultiplayer || state.hostSessionId === networkClient.getSessionId();
+
+    if (!canEdit) {
+      const hostNote = this.scene.add
+        .text(cx, startY - 22, t("pricing.hostOnlyNote"), {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "12px",
+          fontStyle: "bold",
+          color: "#9A3412",
+        })
+        .setOrigin(0.5)
+        .setDepth(38);
+      this.contentElements.push(hostNote);
+    } else {
+      const resetBtn = createRoundedButton(
+        this.scene,
+        cx + 210,
+        startY - 22,
+        178,
+        30,
+        t("pricing.resetAll"),
+        () => {
+          soundSystem.playClick();
+          networkClient.sendResetRecipePrices();
+        },
+        PALETTE.registerBody,
+        PALETTE.woodDark,
+      ).setDepth(39);
+      this.contentElements.push(resetBtn);
+    }
+
+    const unlockedList = Array.from(state.unlockedRecipes)
+      .map((id) => RECIPES_BY_ID[id])
+      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+    const pageSize = 4;
+    const totalPages = Math.max(1, Math.ceil(unlockedList.length / pageSize));
+    this.page = Math.min(this.page, totalPages - 1);
+    const slice = unlockedList.slice(this.page * pageSize, (this.page + 1) * pageSize);
+
+    slice.forEach((recipe, idx) => {
+      const rowY = startY + 24 + idx * 60;
+      const mult = clampPriceMultiplier(state.priceMultipliers?.get(recipe.id) ?? 1);
+      const pct = Math.round(mult * 100);
+      const effPrice = computeEffectivePrice(recipe.price, mult);
+
+      const rowBg = this.scene.add.graphics().setDepth(37);
+      rowBg.fillStyle(PALETTE.floorLight, 0.96);
+      rowBg.fillRoundedRect(cx - 310, rowY - 25, 620, 50, 12);
+      rowBg.lineStyle(1.5, PALETTE.woodDark, 0.4);
+      rowBg.strokeRoundedRect(cx - 310, rowY - 25, 620, 50, 12);
+      this.contentElements.push(rowBg);
+
+      const hintKey =
+        mult <= 0.92
+          ? "pricing.hintLow"
+          : mult <= 1.05
+            ? "pricing.hintBalanced"
+            : mult <= 1.25
+              ? "pricing.hintOptimal"
+              : "pricing.hintHigh";
+      const hintColor =
+        mult <= 0.92
+          ? "#0284C7"
+          : mult <= 1.05
+            ? PALETTE.uiTextMuted
+            : mult <= 1.25
+              ? "#1B6B46"
+              : "#B91C1C";
+
+      const titleTxt = this.scene.add
+        .text(cx - 294, rowY - 9, `${t(recipe.nameKey)}  (${t("pricing.basePrice", { price: recipe.price })})`, {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "13px",
+          fontStyle: "bold",
+          color: PALETTE.uiTextDark,
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(38);
+
+      const subTxt = this.scene.add
+        .text(cx - 294, rowY + 11, t(hintKey), {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "11px",
+          fontStyle: "bold",
+          color: hintColor,
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(38);
+
+      const priceTxt = this.scene.add
+        .text(cx + 150, rowY, `${effPrice} TL (${pct}%)`, {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "14px",
+          fontStyle: "bold",
+          color: PALETTE.uiTextDark,
+        })
+        .setOrigin(0.5)
+        .setDepth(38);
+
+      this.contentElements.push(titleTxt, subTxt, priceTxt);
+
+      if (canEdit) {
+        const canDec = mult > cfg.minMultiplier + 0.001;
+        const canInc = mult < cfg.maxMultiplier - 0.001;
+
+        const minusBtn = createRoundedButton(
+          this.scene,
+          cx + 58,
+          rowY,
+          44,
+          36,
+          "-",
+          () => {
+            if (!canDec) return;
+            soundSystem.playClick();
+            networkClient.sendSetRecipePrice(recipe.id, clampPriceMultiplier(mult - cfg.step));
+          },
+          canDec ? PALETTE.warning : 0x9ca3af,
+          canDec ? 0xd97706 : 0x9ca3af,
+        ).setDepth(39);
+
+        const plusBtn = createRoundedButton(
+          this.scene,
+          cx + 242,
+          rowY,
+          44,
+          36,
+          "+",
+          () => {
+            if (!canInc) return;
+            soundSystem.playClick();
+            networkClient.sendSetRecipePrice(recipe.id, clampPriceMultiplier(mult + cfg.step));
+          },
+          canInc ? PALETTE.success : 0x9ca3af,
+          canInc ? 0x40916c : 0x9ca3af,
+        ).setDepth(39);
+
+        this.contentElements.push(minusBtn, plusBtn);
+      }
+    });
+
+    if (totalPages > 1) {
+      this.renderPager(cx, totalPages, state);
     }
   }
 
@@ -477,12 +649,15 @@ export class ShopModal {
     const totalPages = Math.max(1, Math.ceil(INGREDIENTS_DATA.items.length / pageSize));
     this.page = Math.min(this.page, totalPages - 1);
     const slice = INGREDIENTS_DATA.items.slice(this.page * pageSize, (this.page + 1) * pageSize);
+    const costMult =
+      (state.activeEventId ? DAILY_EVENTS_BY_ID[state.activeEventId]?.ingredientCostMultiplier : 1) ?? 1;
 
     slice.forEach((item, idx) => {
       const rowY = startY + idx * 50;
       const current = state.inventory.get(item.id) ?? 0;
       const isFull = current >= item.maxStock;
-      const canBuy = !isFull && state.money >= item.packCost;
+      const effCost = Math.max(1, Math.round(item.packCost * costMult));
+      const canBuy = !isFull && state.money >= effCost;
 
       this.drawRowCard(
         cx,
@@ -494,12 +669,12 @@ export class ShopModal {
           : canBuy
             ? {
                 kind: "buy",
-                label: t("shop.packLabel", { amount: item.packAmount, cost: item.packCost }),
+                label: t("shop.packLabel", { amount: item.packAmount, cost: effCost }),
                 onClick: () => networkClient.sendBuyIngredient(item.id),
               }
             : {
                 kind: "locked",
-                label: t("shop.packLabel", { amount: item.packAmount, cost: item.packCost }),
+                label: t("shop.packLabel", { amount: item.packAmount, cost: effCost }),
               },
         44,
       );
@@ -682,7 +857,11 @@ export class ShopModal {
     const stf = Array.from(state.staff.values()).map((s) => `${s.id}:${s.profileId}`).join(",");
     const skl = Array.from(state.unlockedSkills).join(",");
     const pSrc = Array.from(state.unlockedPastrySources).join(",");
-    return `${this.activeTab}|${this.page}|${state.money}|${state.reputation}|${state.day}|${state.level}|${state.porcelainTier}|${eq}|${rec}|${inv}|${dec}|${stf}|${skl}|${pSrc}`;
+    const prc = Array.from(state.priceMultipliers?.entries() ?? [])
+      .map(([k, v]) => `${k}:${v}`)
+      .sort()
+      .join(",");
+    return `${this.activeTab}|${this.page}|${state.money}|${state.reputation}|${state.day}|${state.level}|${state.activeEventId}|${state.hostSessionId}|${state.players.size}|${state.porcelainTier}|${eq}|${rec}|${inv}|${dec}|${stf}|${skl}|${pSrc}|${prc}`;
   }
 }
 

@@ -38,6 +38,40 @@
     "pastry_case": "tutorial.eq.pastry_case",
     "turkish_stove": "tutorial.eq.turkish_stove",
     "chocolate_machine": "tutorial.eq.chocolate_machine"
+  },
+  "featureIntros": {
+    "stats_intro": {
+      "titleKey": "tutorial.feat.stats.title",
+      "bodyKey": "tutorial.feat.stats.body"
+    },
+    "pricing_intro": {
+      "titleKey": "tutorial.feat.pricing.title",
+      "bodyKey": "tutorial.feat.pricing.body"
+    },
+    "reviews_intro": {
+      "titleKey": "tutorial.feat.reviews.title",
+      "bodyKey": "tutorial.feat.reviews.body"
+    },
+    "goals_intro": {
+      "titleKey": "tutorial.feat.goals.title",
+      "bodyKey": "tutorial.feat.goals.body"
+    },
+    "weather_events_intro": {
+      "titleKey": "tutorial.feat.weather.title",
+      "bodyKey": "tutorial.feat.weather.body"
+    },
+    "regulars_special_intro": {
+      "titleKey": "tutorial.feat.regulars.title",
+      "bodyKey": "tutorial.feat.regulars.body"
+    },
+    "cleaning_intro": {
+      "titleKey": "tutorial.feat.cleaning.title",
+      "bodyKey": "tutorial.feat.cleaning.body"
+    },
+    "expenses_intro": {
+      "titleKey": "tutorial.feat.expenses.title",
+      "bodyKey": "tutorial.feat.expenses.body"
+    }
   }
 }
 

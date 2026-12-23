@@ -105,6 +105,31 @@ export function drawCustomerCharacter(
     g.strokeRoundedRect(-11, 8, 22, 11, 2);
   }
 
+  // N2f: Yemek Eleştirmeni (bere şapka + not defteri)
+  if (params.accessory === "notebook") {
+    g.fillStyle(0x581c87, 1);
+    g.fillEllipse(0, -26, 22, 7);
+    g.lineStyle(1.5, PALETTE.outline, 0.95);
+    g.strokeEllipse(0, -26, 22, 7);
+    g.fillStyle(0xfef3c7, 1);
+    g.fillRoundedRect(12, 0, 10, 13, 2);
+    g.lineStyle(1.4, PALETTE.outline, 0.9);
+    g.strokeRoundedRect(12, 0, 10, 13, 2);
+  }
+
+  // N2f: VIP Müşteri (altın taç + güneş gözlüğü)
+  if (params.accessory === "crown") {
+    g.fillStyle(0xf59e0b, 1);
+    g.fillTriangle(-9, -24, -6, -32, -2, -24);
+    g.fillTriangle(-3, -24, 0, -34, 3, -24);
+    g.fillTriangle(2, -24, 6, -32, 9, -24);
+    g.lineStyle(1.3, PALETTE.outline, 0.9);
+    g.strokeRect(-8, -26, 16, 3);
+    g.fillStyle(0x111827, 0.95);
+    g.fillRoundedRect(-8, -17, 7, 4, 1);
+    g.fillRoundedRect(1, -17, 7, 4, 1);
+  }
+
   // Sabır çubuğu (sipariş verirken veya kahvesini beklerken)
   if (params.state === "ordering" || params.state === "waiting_order") {
     const barW = 34;

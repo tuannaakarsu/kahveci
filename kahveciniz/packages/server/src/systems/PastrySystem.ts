@@ -62,6 +62,7 @@ export class PastrySystem {
     }
 
     state.money -= cost;
+    state.dailyExpenses += cost;
     const roomLeft = itemCfg.maxPerSlot - totalNow;
     const added = Math.min(itemCfg.packAmount, roomLeft);
     slot.freshCount += added;

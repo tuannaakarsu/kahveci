@@ -1,0 +1,103 @@
+{
+  "eventSchedule": {
+    "minDay": 3,
+    "cooldownDays": 2,
+    "triggerChance": 0.45
+  },
+  "weathers": [
+    {
+      "id": "sunny",
+      "nameKey": "weather.sunny",
+      "descKey": "weather.desc.sunny",
+      "weight": 40,
+      "spawnRateMultiplier": 1.0,
+      "hotDrinkWeight": 1.0,
+      "coldDrinkWeight": 1.0
+    },
+    {
+      "id": "rainy",
+      "nameKey": "weather.rainy",
+      "descKey": "weather.desc.rainy",
+      "weight": 20,
+      "spawnRateMultiplier": 0.92,
+      "hotDrinkWeight": 1.35,
+      "coldDrinkWeight": 0.65
+    },
+    {
+      "id": "cold",
+      "nameKey": "weather.cold",
+      "descKey": "weather.desc.cold",
+      "weight": 20,
+      "spawnRateMultiplier": 0.95,
+      "hotDrinkWeight": 1.45,
+      "coldDrinkWeight": 0.55
+    },
+    {
+      "id": "hot",
+      "nameKey": "weather.hot",
+      "descKey": "weather.desc.hot",
+      "weight": 20,
+      "spawnRateMultiplier": 1.05,
+      "hotDrinkWeight": 0.85,
+      "coldDrinkWeight": 1.65
+    }
+  ],
+  "events": [
+    {
+      "id": "school_rush",
+      "nameKey": "event.school_rush",
+      "descKey": "event.desc.school_rush",
+      "weight": 25,
+      "spawnRateMultiplier": 1.15,
+      "customerTypeWeights": { "student": 1.45, "teen_group": 1.4 },
+      "ingredientCostMultiplier": 1.0,
+      "tipBonusRate": 0,
+      "priceSensitivityBonus": 0
+    },
+    {
+      "id": "rush_hour",
+      "nameKey": "event.rush_hour",
+      "descKey": "event.desc.rush_hour",
+      "weight": 25,
+      "spawnRateMultiplier": 1.22,
+      "customerTypeWeights": { "business": 1.35 },
+      "ingredientCostMultiplier": 1.0,
+      "tipBonusRate": 0,
+      "priceSensitivityBonus": 0
+    },
+    {
+      "id": "delivery_delay",
+      "nameKey": "event.delivery_delay",
+      "descKey": "event.desc.delivery_delay",
+      "weight": 15,
+      "spawnRateMultiplier": 1.0,
+      "customerTypeWeights": {},
+      "ingredientCostMultiplier": 1.15,
+      "tipBonusRate": 0,
+      "priceSensitivityBonus": 0
+    },
+    {
+      "id": "neighborhood_discount",
+      "nameKey": "event.neighborhood_discount",
+      "descKey": "event.desc.neighborhood_discount",
+      "weight": 20,
+      "spawnRateMultiplier": 1.18,
+      "customerTypeWeights": { "regular": 1.3, "elder": 1.2 },
+      "ingredientCostMultiplier": 1.0,
+      "tipBonusRate": 0,
+      "priceSensitivityBonus": 0.15
+    },
+    {
+      "id": "coffee_festival",
+      "nameKey": "event.coffee_festival",
+      "descKey": "event.desc.coffee_festival",
+      "weight": 15,
+      "spawnRateMultiplier": 1.15,
+      "customerTypeWeights": {},
+      "ingredientCostMultiplier": 1.0,
+      "tipBonusRate": 0.12,
+      "priceSensitivityBonus": 0
+    }
+  ]
+}
+

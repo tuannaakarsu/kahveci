@@ -5,6 +5,7 @@ import type {
   ServingPreference,
   StaffRole,
   StationStatus,
+  WeatherId,
 } from "@kahveciniz/shared";
 
 export class PlayerState extends Schema {
@@ -51,6 +52,10 @@ export class CustomerState extends Schema {
   @type("string") wantedServingPreference: ServingPreference = "cup";
   @type("boolean") expressedPreference = false;
   @type("string") servingPreference: ServingPreference = "cup";
+  @type("string") regularId = "";
+  @type("string") displayName = "";
+  @type("number") loyaltyLevel = 0;
+  @type("boolean") isSpecial = false;
 }
 
 export class StationState extends Schema {
@@ -113,6 +118,53 @@ export class PastryDisplaySlotState extends Schema {
   @type("number") staleCount = 0;
 }
 
+export class DayHistoryEntryState extends Schema {
+  @type("number") day = 1;
+  @type("number") revenue = 0;
+  @type("number") tips = 0;
+  @type("number") expenses = 0;
+  @type("number") wages = 0;
+  @type("number") netProfit = 0;
+  @type("string") topSellerRecipeId = "";
+  @type("number") topSellerCount = 0;
+  @type("number") happyCount = 0;
+  @type("number") neutralCount = 0;
+  @type("number") angryCount = 0;
+  @type("number") lostCount = 0;
+  @type("number") avgWaitTimeSec = 0;
+  @type("number") wasteCount = 0;
+  @type("number") wasteValue = 0;
+  @type("string") priceImpactSummary = "";
+}
+
+export class ReviewEntryState extends Schema {
+  @type("string") author = "";
+  @type("string") text = "";
+  @type("number") stars = 5;
+  @type("string") mood = "happy";
+  @type("boolean") isCritic = false;
+}
+
+export class DailyGoalState extends Schema {
+  @type("string") id = "";
+  @type("string") kind = "main";
+  @type("string") type = "serve_count";
+  @type("string") recipeId = "";
+  @type("number") target = 3;
+  @type("number") progress = 0;
+  @type("boolean") completed = false;
+  @type("number") rewardMoney = 40;
+  @type("number") rewardRep = 1;
+  @type("string") rewardDecorId = "";
+  @type("boolean") evaluateAtDayEnd = false;
+}
+
+export class MessSpotState extends Schema {
+  @type("string") id = "";
+  @type("string") kind = "crumb";
+  @type("number") slotIndex = 0;
+}
+
 export class CafeState extends Schema {
   @type("string") roomCode = "";
   @type("string") hostSessionId = "";
@@ -130,15 +182,26 @@ export class CafeState extends Schema {
   @type("number") gameSpeed = 1;
   @type("boolean") windowCleanedToday = false;
   @type("boolean") recoveryClaimedToday = false;
+  @type("string") weatherId: WeatherId = "sunny";
+  @type("string") activeEventId = "";
 
   @type("number") dailyRevenue = 0;
   @type("number") dailyTips = 0;
   @type("number") dailyWages = 0;
+  @type("number") dailyExpenses = 0;
+  @type("number") dailyFixedExpenses = 0;
+  @type("number") unpaidExpensesDebt = 0;
   @type("number") dailyWasteCount = 0;
   @type("number") dailyWasteValue = 0;
   @type("number") dailyServed = 0;
   @type("number") dailyLost = 0;
+  @type("number") dailyHappyCount = 0;
+  @type("number") dailyNeutralCount = 0;
+  @type("number") dailyAngryCount = 0;
   @type("number") dailyReputationDelta = 0;
+  @type([DayHistoryEntryState]) dayHistory = new ArraySchema<DayHistoryEntryState>();
+  @type([ReviewEntryState]) dailyReviews = new ArraySchema<ReviewEntryState>();
+  @type([DailyGoalState]) dailyGoals = new ArraySchema<DailyGoalState>();
 
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type({ map: StaffState }) staff = new MapSchema<StaffState>();
@@ -167,5 +230,7 @@ export class CafeState extends Schema {
 
   @type({ map: PastryDisplaySlotState }) pastryDisplay = new MapSchema<PastryDisplaySlotState>();
   @type(["string"]) unlockedPastrySources = new ArraySchema<string>();
+  @type({ map: "number" }) priceMultipliers = new MapSchema<number>();
+  @type({ map: MessSpotState }) messSpots = new MapSchema<MessSpotState>();
 }
 

@@ -20,6 +20,7 @@ import {
 import {
   networkClient,
   type SyncedCustomer,
+  type SyncedMessSpot,
   type SyncedPlayer,
   type SyncedStaff,
   type SyncedStation,
@@ -116,6 +117,7 @@ export class CounterViewScene extends Phaser.Scene {
 
   private readonly dirtyTableBadges = new Map<string, Phaser.GameObjects.Text>();
   private readonly stockCountTexts = new Map<string, Phaser.GameObjects.Text>();
+  private readonly messSpotVisuals = new Map<string, Phaser.GameObjects.Container>();
 
   private bubbleSystem!: BubbleSystem;
   private closeupModal!: StationCloseupModal;
@@ -569,6 +571,7 @@ export class CounterViewScene extends Phaser.Scene {
     if (this.facing === "front" || this.isTransitioning) {
       this.windowStreetGraphics.clear();
       artProvider.drawWindowStreet(this.windowStreetGraphics, isPaused ? 0 : timeSec);
+      this.drawWindowWeatherOverlay(state?.weatherId ?? "sunny", isPaused ? 0 : timeSec);
       this.updateWalkers(dtSec, timeSec);
       this.resetDirtSpotsIfNeeded();
       this.drawWindowDirtAndShine();
@@ -596,6 +599,7 @@ export class CounterViewScene extends Phaser.Scene {
     this.syncMainOrderStrip(state);
     this.syncStockShelves(state.inventory);
     this.syncDishware(state);
+    this.syncMessSpots(state.messSpots);
     this.syncCrewBar(state.players, state.staff);
 
     const decorFp = this.computeDecorFingerprint(state.placedDecor);
@@ -1084,10 +1088,31 @@ export class CounterViewScene extends Phaser.Scene {
         served: customer.served,
       });
 
+      const identityPrefix = customer.regularId
+        ? `♥${customer.loyaltyLevel} ${customer.displayName}`
+        : customer.typeId === "critic"
+          ? `📝 ${t("customer.critic")}`
+          : customer.typeId === "vip"
+            ? `👑 ${t("customer.vip")}`
+            : "";
+      const bgHex = customer.isSpecial
+        ? "#FEF3C7EE"
+        : customer.regularId
+          ? "#FFE4E6EE"
+          : "#FFFDF9EE";
+      vis.label.setBackgroundColor(bgHex);
+
       if (customer.state === "ordering") {
-        vis.label.setText(t("register.takeOrder")).setVisible(true);
+        const txt = identityPrefix
+          ? `${identityPrefix}\n${t("register.takeOrder")}`
+          : t("register.takeOrder");
+        vis.label.setText(txt).setVisible(true);
       } else if (customer.state === "waiting_order") {
-        vis.label.setText(t(`recipe.${customer.desiredRecipeId}`)).setVisible(true);
+        const recName = t(`recipe.${customer.desiredRecipeId}`);
+        const txt = identityPrefix ? `${identityPrefix}\n${recName}` : recName;
+        vis.label.setText(txt).setVisible(true);
+      } else if (identityPrefix && customer.state !== "leaving") {
+        vis.label.setText(identityPrefix).setVisible(true);
       } else {
         vis.label.setVisible(false);
       }
@@ -1289,6 +1314,75 @@ export class CounterViewScene extends Phaser.Scene {
     )
       .setScrollFactor(0)
       .setDepth(24);
+  }
+
+  private syncMessSpots(messSpots?: Map<string, SyncedMessSpot>): void {
+    const spots = messSpots ?? new Map<string, SyncedMessSpot>();
+    this.messSpotVisuals.forEach((container, id) => {
+      if (!spots.has(id)) {
+        container.destroy(true);
+        this.messSpotVisuals.delete(id);
+      }
+    });
+
+    const crumbSlots = [
+      { x: 792, y: 342 },
+      { x: 728, y: 356 },
+    ];
+    const spillSlots = [
+      { x: 292, y: 412 },
+      { x: 540, y: 410 },
+      { x: 660, y: 405 },
+    ];
+
+    spots.forEach((spot, id) => {
+      if (this.messSpotVisuals.has(id)) return;
+      const isSpill = spot.kind === "spill";
+      const pos = isSpill
+        ? (spillSlots[spot.slotIndex % spillSlots.length] ?? spillSlots[0]!)
+        : (crumbSlots[spot.slotIndex % crumbSlots.length] ?? crumbSlots[0]!);
+
+      const container = this.add.container(pos.x, pos.y).setDepth(16);
+      const g = this.add.graphics();
+      if (isSpill) {
+        g.fillStyle(0x6f4e37, 0.85);
+        g.fillEllipse(0, 4, 34, 15);
+        g.fillEllipse(10, 8, 16, 8);
+        g.lineStyle(1.5, 0x3e2723, 0.7);
+        g.strokeEllipse(0, 4, 34, 15);
+      } else {
+        g.fillStyle(0xd97706, 0.9);
+        g.fillCircle(-10, 4, 2.5);
+        g.fillCircle(-3, 7, 2);
+        g.fillCircle(6, 5, 2.3);
+        g.fillStyle(0xfef3c7, 0.95);
+        g.fillRoundedRect(2, -8, 10, 11, 2);
+        g.lineStyle(1.2, PALETTE.outline, 0.8);
+        g.strokeRoundedRect(2, -8, 10, 11, 2);
+      }
+
+      const badge = this.add
+        .text(0, -18, t("mess.cleanPrompt"), {
+          fontFamily: "Segoe UI, system-ui, sans-serif",
+          fontSize: "10px",
+          fontStyle: "bold",
+          color: PALETTE.uiTextLight,
+          backgroundColor: "#B45309EE",
+          padding: { x: 5, y: 2 },
+        })
+        .setOrigin(0.5);
+
+      const hit = this.add.zone(0, -4, 56, 48).setInteractive({ useHandCursor: true });
+      hit.on("pointerdown", () => {
+        const st = networkClient.getState();
+        if (!st || st.paused || st.phase !== "open" || this.anyModalOpen()) return;
+        soundSystem.playClean();
+        networkClient.sendCleanMess(id);
+      });
+
+      container.add([g, badge, hit]);
+      this.messSpotVisuals.set(id, container);
+    });
   }
 
   private syncDishware(state: NonNullable<ReturnType<typeof networkClient.getState>>): void {
@@ -1500,6 +1594,41 @@ export class CounterViewScene extends Phaser.Scene {
     if (remaining === 0 && !this.cleanRequestSent) {
       this.cleanRequestSent = true;
       networkClient.sendCleanWindow();
+    }
+  }
+
+  private drawWindowWeatherOverlay(weatherId: string, timeSec: number): void {
+    const r = COUNTER_WINDOW_RECT;
+    const g = this.windowStreetGraphics;
+    if (weatherId === "rainy") {
+      g.fillStyle(0x334155, 0.22);
+      g.fillRect(r.x, r.y, r.w, r.h);
+      g.lineStyle(1.5, 0xcbd5e1, 0.72);
+      for (let i = 0; i < 16; i++) {
+        const px = r.x + ((i * 57 + timeSec * 42) % r.w);
+        const py = r.y + ((i * 39 + timeSec * 155) % (r.h - 14));
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px - 5, py + 13);
+        g.strokePath();
+      }
+    } else if (weatherId === "cold") {
+      g.fillStyle(0xbfdbfe, 0.16);
+      g.fillRect(r.x, r.y, r.w, r.h);
+      g.fillStyle(0xffffff, 0.78);
+      for (let i = 0; i < 14; i++) {
+        const px = r.x + ((i * 63 + Math.sin(timeSec * 1.4 + i) * 14 + r.w) % r.w);
+        const py = r.y + ((i * 41 + timeSec * 34) % (r.h - 8));
+        g.fillCircle(px, py, (i % 2) + 1.8);
+      }
+    } else if (weatherId === "hot") {
+      g.fillStyle(0xfbbf24, 0.16);
+      g.fillRect(r.x, r.y, r.w, r.h);
+      // Üstten vuran sıcak güneş ışığı hüzmesi
+      g.fillStyle(0xfef08a, 0.22);
+      g.fillTriangle(r.x + 24, r.y, r.x + 150, r.y, r.x + 250, r.y + r.h);
+      g.fillStyle(0xfde047, 0.75);
+      g.fillCircle(r.x + r.w - 42, r.y + 30, 14 + Math.sin(timeSec * 2) * 1.5);
     }
   }
 

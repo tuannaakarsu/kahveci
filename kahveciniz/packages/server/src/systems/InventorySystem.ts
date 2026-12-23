@@ -45,7 +45,11 @@ export class InventorySystem {
     return true;
   }
 
-  public buyPack(state: CafeState, ingredientId: string): InventoryBuyResult {
+  public buyPack(
+    state: CafeState,
+    ingredientId: string,
+    costMultiplier = 1,
+  ): InventoryBuyResult {
     const cfg = INGREDIENTS_BY_ID[ingredientId];
     if (!cfg) {
       return { ok: false, errorKey: "toast.requirementsNotMet" };
@@ -54,11 +58,13 @@ export class InventorySystem {
     if (current >= cfg.maxStock) {
       return { ok: false, errorKey: "toast.stockFull" };
     }
-    if (state.money < cfg.packCost) {
+    const effectiveCost = Math.max(1, Math.round(cfg.packCost * costMultiplier));
+    if (state.money < effectiveCost) {
       return { ok: false, errorKey: "toast.notEnoughMoney" };
     }
 
-    state.money -= cfg.packCost;
+    state.money -= effectiveCost;
+    state.dailyExpenses += effectiveCost;
     const next = Math.min(cfg.maxStock, current + cfg.packAmount);
     const added = next - current;
     state.inventory.set(ingredientId, next);
